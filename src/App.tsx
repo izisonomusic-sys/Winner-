@@ -35,6 +35,9 @@ function App(){
   const [newsletterNotice,setNewsletterNotice]=useState('');
   const [walletAmount,setWalletAmount]=useState('50');
   const [profileName,setProfileName]=useState('');
+  const [legalOpen,setLegalOpen]=useState(false);
+  const [promoIndex,setPromoIndex]=useState(0);
+  const promoTexts=['Créez vos vidéos avec tous les modèles IA grâce à notre plateforme.','Transformez vos idées en vidéos publicitaires prêtes pour les réseaux.','Choisissez votre IA, votre modèle et créez en quelques étapes.'];
 
   useEffect(()=>{
     if(!supabase)return;
@@ -53,6 +56,8 @@ function App(){
       if(m.data)setModels(m.data as Model[]);
     });
   },[]);
+
+  useEffect(()=>{const id=window.setInterval(()=>setPromoIndex(i=>(i+1)%promoTexts.length),5000);return()=>window.clearInterval(id);},[]);
 
   useEffect(()=>{
     if(!session||!supabase)return;
@@ -155,7 +160,7 @@ function App(){
       <footer className="public-footer full-footer">
         <div className="footer-main"><div className="footer-brand"><a className="brand" href="#"><span className="brand-mark">W</span><span>WINNER<span className="brand-dot">.</span></span></a><p>La création par intelligence artificielle, accessible à tous les créateurs africains.</p><span className="footer-slogan">Créez. Innovez. Gagnez.</span></div>
           <div className="footer-links"><strong>Plateforme</strong><a href="#studios">Nos studios</a><a href="#how">Comment ça marche</a><a href="#pricing">Crédits et abonnements</a></div>
-          <div className="footer-links"><strong>Informations</strong><a href="#terms" onClick={e=>{e.preventDefault();setPage('legal')}}>Conditions d'utilisation</a><a href="#privacy" onClick={e=>{e.preventDefault();setPage('legal')}}>Politique de confidentialité</a><a href="#legal" onClick={e=>{e.preventDefault();setPage('legal')}}>Mentions légales</a></div>
+          <div className="footer-links"><strong>Informations</strong><a href="#terms" onClick={e=>{e.preventDefault();setLegalOpen(true)}}>Conditions d'utilisation</a><a href="#privacy" onClick={e=>{e.preventDefault();setLegalOpen(true)}}>Politique de confidentialité</a><a href="#legal" onClick={e=>{e.preventDefault();setLegalOpen(true)}}>Mentions légales</a></div>
           <form className="newsletter" onSubmit={subscribeNewsletter}><strong>Newsletter</strong><p>Recevez les nouveautés et conseils de création IA.</p><div><input type="email" required value={newsletterEmail} onChange={e=>setNewsletterEmail(e.target.value)} placeholder="Votre adresse email"/><button aria-label="S'inscrire à la newsletter"><ArrowRight size={17}/></button></div>{newsletterNotice&&<small>{newsletterNotice}</small>}</form>
         </div>
         <div className="footer-bottom"><span>© {new Date().getFullYear()} WINNER. Tous droits réservés.</span><span>Conçu pour les créateurs d'Afrique.</span><a href="mailto:contact@getwinner.com">Contact</a></div>
@@ -166,7 +171,7 @@ function App(){
         {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice}<X size={14}/></div>}
         <div className="dash-content">
           {page==='home'&&<><div className="welcome-banner"><div><span className="eyebrow">VOTRE ESPACE CRÉATIF</span><h2>Bonjour {userName} 👋<br/>Qu'allons-nous créer aujourd'hui ?</h2><p>Choisissez un studio pour commencer.</p><button className="btn-primary" onClick={()=>go('ad')}>Créer une publicité <ArrowRight size={16}/></button></div><div className="banner-symbol"><Sparkles size={88}/></div></div>
-            <div className="animated-promo"><div className="promo-image"><Clapperboard size={52}/><span>WINNER AI STUDIO</span></div><div className="promo-copy"><span className="eyebrow">VOTRE STUDIO DE CRÉATION</span><h2>Créez vos vidéos avec tous les modèles IA grâce à notre plateforme.</h2><p>Un seul espace pour imaginer, produire et conserver vos contenus.</p></div></div>
+            <div className="animated-promo"><div className="promo-image"><Clapperboard size={52}/><span>WINNER AI STUDIO</span></div><div className="promo-copy"><span className="eyebrow">VOTRE STUDIO DE CRÉATION</span><h2 key={promoIndex} className="promo-rotating-text">{promoTexts[promoIndex]}</h2><p>Un seul espace pour imaginer, produire et conserver vos contenus.</p></div></div>
             <div className="section-heading left"><h2>Que souhaitez-vous créer ?</h2><p>Choisissez votre espace de création.</p></div>
             <div className="quick-grid four-grid">
               <button onClick={()=>go('ad')}><Zap/><b>Créer une publicité</b><span>Vidéo promotionnelle</span><ArrowRight size={15}/></button>
@@ -184,6 +189,7 @@ function App(){
         </div>
       </div>
     </div>}
+    {legalOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setLegalOpen(false)}}><div className="auth-modal legal-modal"><button className="modal-close" onClick={()=>setLegalOpen(false)}><X/></button><div className="eyebrow">INFORMATIONS WINNER</div><h2>Conditions et confidentialité</h2><h3>Conditions d'utilisation</h3><p>Vous devez disposer des droits nécessaires sur les textes, images, vidéos et fichiers importés. Les contenus générés doivent respecter les lois applicables et les droits des tiers.</p><h3>Politique de confidentialité</h3><p>WINNER utilise les données du compte pour fournir le service, sécuriser les accès et gérer les créations. Les créations privées ne sont pas rendues publiques sans action de l'utilisateur.</p><h3>Mentions légales</h3><p>WINNER est une plateforme de création assistée par intelligence artificielle. Les coordonnées de l'éditeur seront complétées avant l'ouverture commerciale.</p><p>Contact : contact@getwinner.com</p><button className="btn-primary" onClick={()=>setLegalOpen(false)}>Fermer</button></div></div>}
     {authOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAuthOpen(false)}}><div className="auth-modal"><button className="modal-close" onClick={()=>setAuthOpen(false)}><X/></button><div className="auth-logo"><span className="brand-mark">W</span></div><div className="eyebrow">BIENVENUE CHEZ WINNER</div><h2>{authMode==='signup'?'Créez votre compte':'Heureux de vous revoir'}</h2><p>{authMode==='signup'?'Un seul compte pour tous vos studios créatifs.':'Connectez-vous pour retrouver vos créations.'}</p><form onSubmit={submitAuth}>{authMode==='signup'&&<label>Nom complet<input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Votre nom" required/></label>}<label>Adresse email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.com" required/></label><label>Mot de passe<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum" required minLength={8}/></label>{authMode==='signup'&&<label>Confirmer le mot de passe<input type="password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Répétez le mot de passe" required minLength={8}/></label>}{authError&&<div className="auth-error">{authError}</div>}<button className="btn-primary auth-submit" disabled={authBusy}>{authBusy?'Veuillez patienter…':authMode==='signup'?'Créer mon compte':'Se connecter'} <ArrowRight size={16}/></button></form><div className="auth-switch">{authMode==='signup'?'Vous avez déjà un compte ?':'Vous n’avez pas de compte ?'} <button onClick={()=>{setAuthMode(authMode==='signup'?'login':'signup');setAuthError('')}}>{authMode==='signup'?'Connexion':'Créer un compte'}</button></div><small className="auth-terms">En continuant, vous acceptez les conditions d'utilisation et la politique de confidentialité de WINNER.</small></div></div>}
   </div>;
 }
