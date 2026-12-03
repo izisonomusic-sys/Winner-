@@ -118,6 +118,37 @@ Deno.serve(async(req:Request)=>{
   if(settleError)return reply({error:"CREDIT_SETTLEMENT_FAILED",message:settleError.message},500);
   return reply({ok:true,job_id:jobId,status:"succeeded",credits:reservation.credits,balance:reservation.balance});
  }
+ if(provider.code==="eroq"&&model.modality==="audio"){
+  const voiceResponse=await fetch("https://eroq.ai/v1/audio/speech",{
+   method:"POST",headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},
+   body:JSON.stringify({model:path,input:prompt,voice:String(parameters.voice||"aria"),speed:Number(parameters.speed||1),expressiveness:Number(parameters.expressiveness??0.5)})
+  });
+  if(!voiceResponse.ok){
+   const detail=await voiceResponse.text().catch(()=> "");
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"EROQ_SPEECH_FAILED",p_error_message:detail.slice(0,450)||voiceResponse.statusText});
+   return reply({error:"EROQ_SPEECH_FAILED",message:detail.slice(0,250)||"Eroq n’a pas accepté la synthèse vocale."},502);
+  }
+  const audioBytes=new Uint8Array(await voiceResponse.arrayBuffer());
+  if(!audioBytes.byteLength){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"EROQ_EMPTY_AUDIO",p_error_message:"Eroq a retourné un fichier audio vide."});
+   return reply({error:"EROQ_EMPTY_AUDIO"},502);
+  }
+  const contentType=voiceResponse.headers.get("content-type")||"audio/mpeg";
+  const objectPath=user.id+"/"+jobId+"/result.mp3";
+  const {error:uploadError}=await admin.storage.from("winner-creations").upload(objectPath,audioBytes,{contentType,upsert:true});
+  if(uploadError){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"STORAGE_UPLOAD_FAILED",p_error_message:uploadError.message});
+   return reply({error:"STORAGE_UPLOAD_FAILED",message:uploadError.message},500);
+  }
+  const {error:assetError}=await admin.from("generation_assets").upsert({generation_job_id:jobId,user_id:user.id,asset_type:"audio",bucket_id:"winner-creations",object_path:objectPath,mime_type:contentType,size_bytes:audioBytes.byteLength},{onConflict:"generation_job_id,asset_type"});
+  if(assetError){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"ASSET_RECORD_FAILED",p_error_message:assetError.message});
+   return reply({error:"ASSET_RECORD_FAILED",message:assetError.message},500);
+  }
+  const {error:settleError}=await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:true});
+  if(settleError)return reply({error:"CREDIT_SETTLEMENT_FAILED",message:settleError.message},500);
+  return reply({ok:true,job_id:jobId,status:"succeeded",credits:reservation.credits,balance:reservation.balance});
+ }
  if(requiresSegmentation){
   const {data:segmentsCount,error:segmentError}=await admin.rpc("plan_video_segments",{p_job_id:jobId,p_max_clip_seconds:maxClip});
   if(segmentError){
@@ -127,7 +158,8 @@ Deno.serve(async(req:Request)=>{
   return reply({ok:true,job_id:jobId,status:"processing",segments_count:segmentsCount,credits:reservation.credits,balance:reservation.balance,
    message:"Projet vidéo découpé en "+segmentsCount+" séquences. Le worker va les générer puis assembler le fichier final."});
  }
- const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:provider.code==="eroq"?"https://eroq.ai/v1/videos/generations":"https://queue.fal.run/"+path;
+ const eroqEndpoint=model.modality==="image"?"/v1/images/generations":model.modality==="music"?"/v1/music/generations":"/v1/videos/generations";
+ const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:provider.code==="eroq"?"https://eroq.ai"+eroqEndpoint:"https://queue.fal.run/"+path;
  let providerBody:any;
  if(provider.code==="higgsfield"&&model.code==="genjutsu_motion_transfer"){
   if(!parameters.video_url||!Array.isArray(parameters.image_urls)||!parameters.image_urls.length){
@@ -164,7 +196,7 @@ Deno.serve(async(req:Request)=>{
       ?{prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
       :{prompt,...parameters};
  }
- if(provider.code==="eroq")providerBody={model:path,prompt,seconds:duration,resolution,aspect:String(body.aspect_ratio||"9:16"),...parameters};
+ if(provider.code==="eroq")providerBody=model.modality==="image"?{model:path,prompt,n:1,response_format:"url",...parameters}:model.modality==="music"?{model:path,prompt,seconds:Math.min(240,Math.max(30,duration)),n:1,...parameters}:{model:path,prompt,seconds:duration,resolution,aspect:String(body.aspect_ratio||"9:16"),...parameters};
  const apiResponse=await fetch(providerUrl,{
   method:"POST",headers:{"Authorization":(provider.code==="eroq"?"Bearer ":"Key ")+apiKey,"Content-Type":"application/json"},
   body:JSON.stringify(providerBody)
@@ -181,14 +213,14 @@ Deno.serve(async(req:Request)=>{
   await admin.from("generation_jobs").update({error_code:failureCode,error_message:userMessage}).eq("id",jobId);
   return providerBalanceLow?reply({error:failureCode,message:userMessage,refunded:true,status:"refunded"},200):reply({error:failureCode,message:userMessage},502);
  }
- const requestId=String(providerData.request_id||providerData.id||providerData.job_id||providerData.request?.id||providerData.data?.id||"");
+ const requestId=String(providerData.request_id||providerData.id||providerData.job_id||providerData.request?.id||providerData.data?.id||providerData.jobs?.[0]?.id||"");
  if(!requestId){
   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"PROVIDER_REQUEST_ID_MISSING",p_error_message:"Réponse du fournisseur sans identifiant de tâche."});
   return reply({error:"PROVIDER_REQUEST_ID_MISSING"},502);
  }
  const {error:providerJobError}=await admin.from("provider_jobs").insert({
   generation_job_id:jobId,provider_id:model.provider_id,external_job_id:requestId,status:"submitted",
-  request_metadata:{model_path:path,modality:model.modality,duration,resolution,status_url:provider.code==="eroq"?"https://eroq.ai/v1/videos/generations/"+encodeURIComponent(requestId):(providerData.status_url||null),response_url:providerData.response_url||null},
+  request_metadata:{model_path:path,modality:model.modality,duration,resolution,status_url:provider.code==="eroq"?"https://eroq.ai/v1"+(model.modality==="image"?"/images/generations/":model.modality==="music"?"/music/generations/":"/videos/generations/")+encodeURIComponent(requestId):(providerData.status_url||null),response_url:providerData.response_url||null},
   response_metadata:providerData
  });
  if(providerJobError){
