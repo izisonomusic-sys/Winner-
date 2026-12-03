@@ -140,7 +140,7 @@ Deno.serve(async(req:Request)=>{
   if(!presetId){
    const presetsResponse=await fetch("https://api.higgsfield.ai/models/higgsfield/genjutsu/restyle/v1.0/presets",{headers:{"Authorization":"Key "+apiKey}});
    const presetsData=await presetsResponse.json().catch(()=>({}));
-   const presetList=Array.isArray(presetsData)?presetsData:(presetsData.presets||presetsData.data||presetsData.results||[]);
+   const presetList=Array.isArray(presetsData)?presetsData:(presetsData.presets||presetsData.items||presetsData.data||presetsData.results||[]);
    const first=Array.isArray(presetList)?presetList[0]:null;
    presetId=String(first?.id||first?.preset_id||"");
   }
