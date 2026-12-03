@@ -13,3 +13,19 @@ services:
         sync: false
       - key: VITE_SUPABASE_ANON_KEY
         sync: false
+
+  - type: worker
+    name: winner-generation-worker
+    runtime: docker
+    dockerfilePath: ./worker/Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    autoDeploy: true
+    envVars:
+      - key: SUPABASE_URL
+        value: https://tppszuwflagnsnbrhbnn.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: HIGGSFIELD_API_KEY
+        sync: false
