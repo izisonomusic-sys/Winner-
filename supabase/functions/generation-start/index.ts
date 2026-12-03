@@ -57,7 +57,9 @@ Deno.serve(async(req:Request)=>{
         :path.includes("minimax-music")
           ?{prompt,lyrics_prompt:String(parameters.lyrics_prompt||parameters.lyrics||""),...parameters}
           :{prompt,duration,...parameters})
-    :{prompt,...parameters};
+    :model.modality==="video"
+      ?{prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
+      :{prompt,...parameters};
  const apiResponse=await fetch(providerUrl,{
   method:"POST",headers:{"Authorization":"Key "+apiKey,"Content-Type":"application/json"},
   body:JSON.stringify(providerBody)
