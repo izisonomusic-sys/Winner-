@@ -37,9 +37,15 @@ async function runFfmpeg(args){
  });
 }
 async function failJob(jobId,segmentId,error){
- if(segmentId)await supabase.from("generation_segments").update({status:"failed",error_code:"SEGMENT_FAILED",error_message:String(error).slice(0,500),updated_at:new Date().toISOString()}).eq("id",segmentId);
- await supabase.from("generation_segments").update({status:"failed",error_code:"SEGMENT_FAILED",error_message:"Une séquence du projet a échoué.",updated_at:new Date().toISOString()}).eq("generation_job_id",jobId).in("status",["queued","processing"]);
- await supabase.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"VIDEO_SEGMENT_FAILED",p_error_message:String(error).slice(0,500)});
+ const detail=String(error);
+ const providerBalanceLow=/insufficient|not enough|low balance|balance too low|credits? exhausted|no credits|funds required|payment required/i.test(detail);
+ const code=providerBalanceLow?"PROVIDER_INSUFFICIENT_BALANCE":"VIDEO_SEGMENT_FAILED";
+ const message=providerBalanceLow
+  ?"Le solde API Higgsfield est insuffisant. Les crédits WINNER réservés ont été restitués."
+  :"Une séquence vidéo a échoué : "+detail.slice(0,380);
+ if(segmentId)await supabase.from("generation_segments").update({status:"failed",error_code:code,error_message:message,updated_at:new Date().toISOString()}).eq("id",segmentId);
+ await supabase.from("generation_segments").update({status:"failed",error_code:code,error_message:"Une séquence du projet a échoué.",updated_at:new Date().toISOString()}).eq("generation_job_id",jobId).in("status",["queued","processing"]);
+ await supabase.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:code,p_error_message:message});
 }
 async function processOne(segment){
  const {data:job,error:jobError}=await supabase.from("generation_jobs").select("id,user_id,model_id,prompt,parameters,status").eq("id",segment.generation_job_id).single();
