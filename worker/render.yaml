@@ -1,0 +1,17 @@
+services:
+  - type: worker
+    name: winner-video-generation-worker
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    rootDir: worker
+    dockerfilePath: Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    envVars:
+      - key: SUPABASE_URL
+        value: https://tppszuwflagnsnbrhbnn.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: HIGGSFIELD_API_KEY
+        sync: false
