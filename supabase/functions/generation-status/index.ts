@@ -46,7 +46,7 @@ Deno.serve(async(req:Request)=>{
   if(!poll.ok)return reply({error:"PROVIDER_STATUS_FAILED",provider_status:poll.status},502);
   state=String(result.status||result.state||"processing").toLowerCase();
  }else if(provider.code==="eroq"){
-  const statusUrl=String(pj.request_metadata?.status_url||("https://eroq.ai/v1/videos/generations/"+encodeURIComponent(pj.external_job_id)));
+  const statusUrl=String(pj.request_metadata?.status_url||("https://eroq.ai/v1/"+(model?.modality==="image"?"images/generations/":model?.modality==="music"?"music/generations/":"videos/generations/")+encodeURIComponent(pj.external_job_id)));
   const poll=await fetch(statusUrl,{headers:{"Authorization":"Bearer "+apiKey}});
   result=await poll.json().catch(()=>({}));
   if(!poll.ok)return reply({error:"PROVIDER_STATUS_FAILED",provider_status:poll.status,details:result},502);
