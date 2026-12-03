@@ -51,6 +51,9 @@ Deno.serve(async(req:Request)=>{
  const method=OPERATORS[operator];
  if(!["credit_purchase","subscription"].includes(purpose)||!method||method.country!==country||!COUNTRY_NAMES[country]||!/^\\+?[0-9]{8,15}$/.test(phone))return reply({error:"INVALID_PAYMENT_DETAILS",message:"Pays, opérateur ou numéro non pris en charge."},400);
  if(["orange-money-ci","orange-money-burkina"].includes(operator)&&!/^\\d{4,8}$/.test(otp))return reply({error:"OPERATOR_OTP_REQUIRED",message:"Le code OTP fourni par votre opérateur est requis."},400);
+ const customerName=String(body.customer_name||user.user_metadata?.display_name||"Client WINNER").trim();
+ const customerEmail=String(body.customer_email||user.email||"").trim().toLowerCase();
+ if(purpose==="subscription"&&(!customerName||!customerEmail.includes("@")||customerEmail.lastIndexOf(".")<customerEmail.indexOf("@")))return reply({error:"CUSTOMER_DETAILS_REQUIRED",message:"Votre nom et une adresse email valide sont requis pour l’abonnement."},400);
  const localPhone=cleanPhone(phone,country),admin=createClient(url,service);
  let amountMinor=0,metadata:Record<string,unknown>={},description="";
  if(purpose==="credit_purchase"){
@@ -68,11 +71,11 @@ Deno.serve(async(req:Request)=>{
  const base=test?"https://app.paydunya.com/sandbox-api/v1":"https://app.paydunya.com/api/v1";
  const headers={"Content-Type":"application/json","PAYDUNYA-MASTER-KEY":master,"PAYDUNYA-PRIVATE-KEY":priv,"PAYDUNYA-TOKEN":tokenKey};
  const appUrl="https://winner-ax2o.onrender.com";
- const inv=await fetch(base+"/checkout-invoice/create",{method:"POST",headers,body:JSON.stringify({invoice:{total_amount:amountMinor/100,description,customer:{name:user.user_metadata?.display_name||"Client WINNER",email:user.email,phone:localPhone}},store:{name:"WINNER",website_url:appUrl},custom_data:{payment_id:paymentId,user_id:user.id,country,operator},actions:{callback_url:url+"/functions/v1/paydunya-webhook",return_url:appUrl+"/?payment=pending",cancel_url:appUrl+"/?payment=cancelled"}})});
+ const inv=await fetch(base+"/checkout-invoice/create",{method:"POST",headers,body:JSON.stringify({invoice:{total_amount:amountMinor/100,description,customer:{name:customerName,email:customerEmail,phone:localPhone}},store:{name:"WINNER",website_url:appUrl},custom_data:{payment_id:paymentId,user_id:user.id,country,operator},actions:{callback_url:url+"/functions/v1/paydunya-webhook",return_url:appUrl+"/?payment=pending",cancel_url:appUrl+"/?payment=cancelled"}})});
  const invoice=await inv.json().catch(()=>({}));
  if(!inv.ok||invoice.response_code!=="00"||!invoice.token){await admin.from("payment_transactions").update({status:"failed"}).eq("id",paymentId);return reply({error:"PAYDUNYA_INVOICE_FAILED",message:invoice.response_text||"PayDunya n’a pas créé la facture."},502);}
  let softConfig:{endpoint:string;body:Record<string,unknown>};
- try{softConfig=softPayPayload(operator,localPhone,country,user.user_metadata?.display_name||"Client WINNER",user.email||"",String(invoice.token),otp);}
+ try{softConfig=softPayPayload(operator,localPhone,country,customerName,customerEmail,String(invoice.token),otp);}
  catch(e){await admin.from("payment_transactions").update({status:"failed"}).eq("id",paymentId);return reply({error:"OPERATOR_NOT_SUPPORTED"},400);}
  const softRes=await fetch(base+"/softpay/"+softConfig.endpoint,{method:"POST",headers,body:JSON.stringify(softConfig.body)});
  const soft=await softRes.json().catch(()=>({}));
