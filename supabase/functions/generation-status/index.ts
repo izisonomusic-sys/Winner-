@@ -27,6 +27,12 @@ Deno.serve(async(req:Request)=>{
   const {data:assets}=await admin.from("generation_assets").select("id,asset_type,bucket_id,object_path,mime_type,created_at").eq("generation_job_id",jobId);
   return reply({ok:true,status:job.status,assets:assets||[]});
  }
+ const {data:segments}=await admin.from("generation_segments").select("id,segment_index,status,error_code").eq("generation_job_id",jobId).order("segment_index");
+ if(segments&&segments.length){
+  const completed=segments.filter((s:any)=>s.status==="succeeded").length;
+  const failed=segments.filter((s:any)=>s.status==="failed").length;
+  return reply({ok:true,status:job.status,segments_total:segments.length,segments_completed:completed,segments_failed:failed});
+ }
  const {data:pj}=await admin.from("provider_jobs").select("id,external_job_id,provider_id,status,request_metadata").eq("generation_job_id",jobId).maybeSingle();
  if(!pj?.external_job_id)return reply({error:"PROVIDER_JOB_NOT_FOUND"},404);
  const {data:model}=await admin.from("ai_models").select("modality,provider_id").eq("id",job.model_id).single();
