@@ -42,3 +42,11 @@
 .legal-card h3{font-size:13px;margin:8px 0 0}
 @media(max-width:900px){.footer-main{grid-template-columns:1fr 1fr}.four-grid{grid-template-columns:1fr 1fr}.wallet-page{grid-template-columns:1fr}}
 @media(max-width:600px){.footer-main{grid-template-columns:1fr;gap:24px}.footer-bottom{flex-wrap:wrap}.animated-promo{grid-template-columns:1fr}.promo-image{min-height:125px}.four-grid{grid-template-columns:1fr 1fr}.wallet-page{grid-template-columns:1fr}}
+
+.promo-rotating-text{animation:promoFade .55s ease both}
+@keyframes promoFade{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.promo-image svg{animation:promoPulse 3s ease-in-out infinite}
+@keyframes promoPulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 0 #a78bfa)}50%{transform:scale(1.12);filter:drop-shadow(0 0 16px #a78bfa)}}
+.legal-modal{max-width:620px}
+.legal-modal h3{font-size:13px;margin:12px 0 5px}
+.legal-modal p{font-size:11px;line-height:1.7;color:#b7b9ca}
