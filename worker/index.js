@@ -133,7 +133,11 @@ async function loop(){
    const staleBefore=new Date(Date.now()-15*60*1000).toISOString();
    const {data:segments,error}=await supabase.from("generation_segments").select("*").or("status.eq.queued,and(status.eq.processing,updated_at.lt."+staleBefore+")").order("created_at").limit(1);
    if(error)throw error;
-   if(!segments?.length){await sleep(5000);continue;}
+   if(!segments?.length){
+    const {data:pendingJobs}=await supabase.from("generation_jobs").select("id").eq("status","processing").limit(10);
+    for(const pending of pendingJobs||[])await finalizeIfReady(pending.id);
+    await sleep(5000);continue;
+   }
    const segment=segments[0];
    const {data:claimed}=await supabase.from("generation_segments").update({status:"processing",updated_at:new Date().toISOString()}).eq("id",segment.id).eq("status",segment.status).select("*").maybeSingle();
    if(!claimed)continue;
