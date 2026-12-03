@@ -138,7 +138,7 @@ function App(){
   ] as const;
   const titles:Record<Page,string>={home:'Votre espace créatif',ad:'Créer une publicité',video:'Créer une vidéo avec IA',image:'Créer une image',music:'Créer une musique',voice:'Créer une voix IA',library:'Ma bibliothèque',wallet:'Mon portefeuille',plans:'Abonnements WINNER','subscription-checkout':'Finaliser votre abonnement',profile:'Mon profil',settings:'Paramètres',legal:'Informations légales'};
 
-  const startPaydunyaPayment=async(payload:{purpose:'credit_purchase'|'subscription';credits?:number;plan_id?:string})=>{
+  const startPaydunyaPayment=async(payload:{purpose:'credit_purchase'|'subscription';credits?:number;plan_id?:string;customer_name?:string;customer_email?:string})=>{
     if(!supabase||!session){openAuth('login');return;}
     const phone=paymentPhone.trim().replace(/[\\s.-]/g,'');
     if(!/^\\+?[0-9]{8,15}$/.test(phone)){setNotice('Entre un numéro de téléphone valide avec son indicatif pays si nécessaire.');return;}
