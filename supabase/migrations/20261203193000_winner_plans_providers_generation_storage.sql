@@ -243,3 +243,17 @@ begin
 end; $$;
 revoke all on function public.reserve_generation_credits(uuid,integer,text,text,jsonb,text) from public,anon;
 grant execute on function public.reserve_generation_credits(uuid,integer,text,text,jsonb,text) to authenticated;
+
+-- Keep provider clip limits explicit; longer projects wait for the FFmpeg assembly worker.
+update public.ai_models set capabilities=coalesce(capabilities,'{}'::jsonb)||jsonb_build_object('max_duration_seconds',30)
+where code in ('wan_3','kling_4','kling_4_0','seedance_25','magi_2');
+update public.ai_models set capabilities=coalesce(capabilities,'{}'::jsonb)||jsonb_build_object('max_duration_seconds',15)
+where code='seedance_2';
+update public.ai_models set capabilities=coalesce(capabilities,'{}'::jsonb)||jsonb_build_object('max_duration_seconds',20)
+where code='kling_4_flash';
+update public.ai_models set status='disabled' where code='kling_4';
+
+-- Make two starter image models affordable for the 10-credit welcome grant.
+update public.model_pricing mp set target_margin_minor=250,operational_cost_minor=25
+from public.ai_models m
+where mp.model_id=m.id and m.code in ('flux_schnell','z_image_turbo') and mp.is_active=true;
