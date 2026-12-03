@@ -52,9 +52,11 @@ Deno.serve(async(req:Request)=>{
   :model.modality==="music"
     ?(path.includes("ace-step")
       ?{tags:String(parameters.tags||prompt),lyrics:String(parameters.lyrics||""),duration,...parameters}
-      :path.includes("minimax-music")
-        ?{prompt,lyrics_prompt:String(parameters.lyrics_prompt||parameters.lyrics||""),...parameters}
-        :{prompt,duration,...parameters})
+      :path.includes("minimax-music/v2.6")
+        ?{prompt,lyrics:String(parameters.lyrics||""),lyrics_optimizer:true,is_instrumental:false,...parameters}
+        :path.includes("minimax-music")
+          ?{prompt,lyrics_prompt:String(parameters.lyrics_prompt||parameters.lyrics||""),...parameters}
+          :{prompt,duration,...parameters})
     :{prompt,...parameters};
  const apiResponse=await fetch(providerUrl,{
   method:"POST",headers:{"Authorization":"Key "+apiKey,"Content-Type":"application/json"},
