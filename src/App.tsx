@@ -134,8 +134,8 @@ function App(){
 
   const startPaydunyaPayment=async(payload:{purpose:'credit_purchase'|'subscription';credits?:number;plan_id?:string})=>{
     if(!supabase||!session){openAuth('login');return;}
-    const phone=paymentPhone.trim().replace(/[\\s.-]/g,'');
-    if(!/^\\+?[0-9]{8,15}$/.test(phone)){setNotice('Entre un numéro Togo valide pour recevoir la demande de paiement.');return;}
+    const phone=paymentPhone.trim().replace(/[\s.-]/g,'');
+    if(!/^\+?[0-9]{8,15}$/.test(phone)){setNotice('Entre un numéro Togo valide pour recevoir la demande de paiement.');return;}
     setPaymentBusy(true);
     try{const {data,error}=await supabase.functions.invoke('paydunya-create-payment',{body:{...payload,operator:paymentMethod,phone}});if(error)throw error;if(data?.error)throw new Error(data.message||data.error);setPendingPaymentId(String(data.payment_id||''));setNotice(data.message||'Demande envoyée. Confirme le paiement sur ton téléphone. Les crédits seront ajoutés après confirmation.');}
     catch(err){setNotice(err instanceof Error?err.message:'Impossible de démarrer le paiement PayDunya.');}
