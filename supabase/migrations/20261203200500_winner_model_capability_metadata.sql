@@ -1,0 +1,9 @@
+update public.ai_models
+set capabilities=coalesce(capabilities,'{}'::jsonb)||jsonb_build_object('resolutions',jsonb_build_array('720p','1080p'),'max_duration_seconds',30)
+where code='kling_4_0';
+update public.ai_models
+set capabilities=coalesce(capabilities,'{}'::jsonb)||jsonb_build_object('resolutions',jsonb_build_array('1080p'),'max_duration_seconds',30)
+where code='magi_2';
+update public.ai_models
+set capabilities=coalesce(capabilities,'{}'::jsonb)||jsonb_build_object('resolutions',jsonb_build_array('480p','720p','1080p'),'max_duration_seconds',30,'requires_video_reference',true)
+where code='genjutsu_restyle';
