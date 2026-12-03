@@ -195,3 +195,51 @@ select m.id,1,'XOF',94,15,100,1000,3,94,'second',1,now(),true,'any'
 from public.ai_models m where m.code='genjutsu_restyle' and not exists(select 1 from public.model_pricing mp where mp.model_id=m.id and mp.is_active=true);
 
 update public.ai_models set capabilities=coalesce(capabilities,'{}'::jsonb)||jsonb_build_object('minimum_plan',minimum_plan);
+
+
+-- Reserve credits for all modalities, with plan enforcement via generation_jobs trigger.
+create or replace function public.reserve_generation_credits(
+ p_model_id uuid,p_duration_seconds integer,p_resolution text,p_prompt text,
+ p_parameters jsonb,p_idempotency_key text
+) returns jsonb
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+ v_user uuid:=auth.uid();v_job public.generation_jobs%rowtype;v_balance bigint;
+ v_price bigint;v_credits bigint;v_provider_status public.provider_status;
+ v_model_status public.provider_status;v_modality public.model_modality;v_reservation_id uuid;
+begin
+ if v_user is null then raise exception 'AUTH_REQUIRED';end if;
+ if p_idempotency_key is null or length(trim(p_idempotency_key))<12 then raise exception 'IDEMPOTENCY_KEY_REQUIRED';end if;
+ if p_prompt is null or length(trim(p_prompt))<3 then raise exception 'PROMPT_REQUIRED';end if;
+ select * into v_job from public.generation_jobs where user_id=v_user and idempotency_key=p_idempotency_key;
+ if found then return jsonb_build_object('ok',true,'duplicate',true,'job_id',v_job.id,'status',v_job.status,
+  'credits',v_job.credits_reserved,'balance',coalesce((select balance from public.credit_wallets where user_id=v_user),0));end if;
+ select pr.status,m.status,m.modality into v_provider_status,v_model_status,v_modality
+ from public.ai_models m join public.ai_providers pr on pr.id=m.provider_id where m.id=p_model_id;
+ if not found then raise exception 'MODEL_NOT_FOUND';end if;
+ if v_provider_status<>'active' or v_model_status<>'active' then raise exception 'MODEL_NOT_READY';end if;
+ select q.price_minor,q.credits into v_price,v_credits
+ from public.quote_generation_credits(p_model_id,greatest(1,coalesce(p_duration_seconds,1)),coalesce(p_resolution,'any')) q;
+ if v_credits is null or v_credits<=0 then raise exception 'PRICE_NOT_CONFIGURED';end if;
+ insert into public.credit_wallets(user_id,balance) values(v_user,0) on conflict(user_id) do nothing;
+ select balance into v_balance from public.credit_wallets where user_id=v_user for update;
+ select * into v_job from public.generation_jobs where user_id=v_user and idempotency_key=p_idempotency_key;
+ if found then return jsonb_build_object('ok',true,'duplicate',true,'job_id',v_job.id,'status',v_job.status,'credits',v_job.credits_reserved,'balance',v_balance);end if;
+ if v_balance<v_credits then return jsonb_build_object('ok',false,'code','INSUFFICIENT_CREDITS',
+  'required_credits',v_credits,'balance',v_balance,'missing_credits',v_credits-v_balance,'price_minor',v_price);end if;
+ insert into public.generation_jobs(user_id,model_id,status,prompt,parameters,estimated_price_minor,currency,
+  credits_reserved,credits_consumed,idempotency_key,started_at)
+ values(v_user,p_model_id,'reserved',trim(p_prompt),
+  coalesce(p_parameters,'{}'::jsonb)||jsonb_build_object('duration_seconds',greatest(1,coalesce(p_duration_seconds,1)),'resolution',coalesce(p_resolution,'any')),
+  v_price,'XOF',v_credits,0,p_idempotency_key,now()) returning * into v_job;
+ insert into public.generation_credit_reservations(generation_job_id,user_id,requested_credits,status,idempotency_key)
+ values(v_job.id,v_user,v_credits,'reserved','reservation:'||v_user::text||':'||p_idempotency_key) returning id into v_reservation_id;
+ update public.credit_wallets set balance=balance-v_credits,updated_at=now() where user_id=v_user;
+ insert into public.credit_wallet_ledger(user_id,amount,entry_type,source_type,source_id,generation_job_id,idempotency_key,description)
+ values(v_user,-v_credits,'generation_reserve','generation',v_job.id,v_job.id,
+  'generation-reserve:'||v_user::text||':'||p_idempotency_key,'Réservation pour génération IA');
+ return jsonb_build_object('ok',true,'duplicate',false,'job_id',v_job.id,'status','reserved','modality',v_modality,
+  'credits',v_credits,'price_minor',v_price,'balance',v_balance-v_credits,'reservation_id',v_reservation_id);
+end; $$;
+revoke all on function public.reserve_generation_credits(uuid,integer,text,text,jsonb,text) from public,anon;
+grant execute on function public.reserve_generation_credits(uuid,integer,text,text,jsonb,text) to authenticated;
