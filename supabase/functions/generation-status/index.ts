@@ -54,6 +54,7 @@ Deno.serve(async(req:Request)=>{
   if(!statusResponse.ok)return reply({error:"PROVIDER_STATUS_FAILED",provider_status:statusResponse.status},502);
   state=String(statusData.status||"in_progress").toLowerCase();
   result=statusData;
+  if(statusData.error||statusData.error_type)state="failed";
   if(state==="completed"){
    const outputResponse=await fetch(responseUrl,{headers:{"Authorization":"Key "+apiKey}});
    result=await outputResponse.json().catch(()=>({}));
