@@ -8,7 +8,7 @@ import {
   ShieldCheck, Sparkles, UserRound, Wallet, X, Zap
 } from 'lucide-react';
 
-type Page = 'home'|'ad'|'video'|'image'|'music'|'library'|'wallet'|'profile'|'settings'|'legal';
+type Page = 'home'|'ad'|'video'|'image'|'music'|'library'|'wallet'|'plans'|'profile'|'settings'|'legal';
 type Provider = { id:string; code:string; name:string; status:string };
 type Model = { id:string; provider_id:string; code:string; name:string; modality:string; status:string; capabilities?:Record<string,unknown> };
 const money = (n:number) => new Intl.NumberFormat('fr-FR').format(n);
@@ -105,10 +105,10 @@ function App(){
   const nav=[
     ['home','Vue d’ensemble',Sparkles],['ad','Créer une publicité',Zap],['video','Vidéo IA',Clapperboard],
     ['image','Créer une image',ImageIcon],['music','Créer une musique',Music2],
-    ['library','Ma bibliothèque',Library],['wallet','Mes crédits',Wallet],
+    ['library','Ma bibliothèque',Library],['wallet','Mes crédits',Wallet],['plans','Abonnements',Zap],
     ['profile','Mon profil',UserRound],['settings','Paramètres',Settings]
   ] as const;
-  const titles:Record<Page,string>={home:'Votre espace créatif',ad:'Créer une publicité',video:'Créer une vidéo avec IA',image:'Créer une image',music:'Créer une musique',library:'Ma bibliothèque',wallet:'Mon portefeuille',profile:'Mon profil',settings:'Paramètres',legal:'Informations légales'};
+  const titles:Record<Page,string>={home:'Votre espace créatif',ad:'Créer une publicité',video:'Créer une vidéo avec IA',image:'Créer une image',music:'Créer une musique',library:'Ma bibliothèque',wallet:'Mon portefeuille',plans:'Abonnements WINNER',profile:'Mon profil',settings:'Paramètres',legal:'Informations légales'};
 
   const subscribeNewsletter=async(e:FormEvent)=>{
     e.preventDefault();setNewsletterNotice('');
@@ -183,6 +183,7 @@ function App(){
           {(page==='video'||page==='ad'||page==='image'||page==='music')&&<Studio key={page} kind={page} title={titles[page]} credits={credits} providers={providers} models={models} setNotice={setNotice}/>}
           {page==='library'&&<div className="empty-state"><Library size={38}/><h2>Votre bibliothèque</h2><p>Vos vidéos, images et musiques seront enregistrées ici après génération.</p></div>}
           {page==='wallet'&&<div className="wallet-page"><div className="wallet-hero"><div><span>Votre portefeuille unique</span><strong>{money(credits)} crédits</strong><small>Achats et abonnements alimentent ce même solde.</small></div><Wallet size={48}/></div><form className="buy-credits" onSubmit={e=>{e.preventDefault();setNotice('Le paiement Mobile Money sera activé après configuration des passerelles. Aucun crédit ne sera ajouté avant confirmation du paiement.')}}><h2>Acheter des crédits</h2><label>Nombre de crédits<input type="number" min="10" step="10" value={walletAmount} onChange={e=>setWalletAmount(e.target.value)}/></label><div className="wallet-price">Montant indicatif : <strong>{money(Math.max(0,Number(walletAmount)||0)*100)} FCFA</strong></div><button className="btn-primary" type="submit">Continuer vers le paiement <ArrowRight size={16}/></button><small>1 crédit = 100 FCFA. Le solde sera crédité uniquement après confirmation serveur du paiement.</small></form></div>}
+          {page==='plans'&&<div className="plan-grid">{[['Creator','5 000','50'],['Pro','12 000','120'],['Studio','25 000','250'],['Agency','50 000','500']].map(([name,price,amount])=><article className="plan-card" key={name}><span>{name}</span><strong>{price} F <small>/ mois</small></strong><b>{amount} crédits inclus</b><p>Les crédits sont ajoutés à votre portefeuille unique et peuvent être utilisés sur les modèles compatibles.</p><button className="btn-outline" onClick={()=>setNotice('Les abonnements sont enregistrés dans le catalogue. Le paiement et l’activation automatique seront ouverts après validation des passerelles Mobile Money.')}>Choisir cette offre</button><small className="form-disclaimer">Paiement bientôt disponible</small></article>)}</div>}
           {page==='profile'&&<form className="settings-card" onSubmit={saveProfile}><h2>Informations personnelles</h2><label>Nom<input value={profileName} onChange={e=>setProfileName(e.target.value)} required/></label><label>Adresse email<input value={session.user.email||''} disabled/></label><button className="btn-primary">Enregistrer les modifications</button></form>}
           {page==='settings'&&<div className="settings-card"><h2>Paramètres du compte</h2><div><span>Adresse email</span><strong>{session.user.email}</strong></div><div><span>Authentification</span><strong>Email et mot de passe</strong></div><div><span>Portefeuille</span><strong>Un seul solde de crédits</strong></div><button className="btn-outline" onClick={()=>go('profile')}>Modifier mon profil</button></div>}
           {page==='legal'&&<div className="settings-card legal-card"><h2>Informations légales WINNER</h2><h3>Conditions d'utilisation</h3><p>Les utilisateurs doivent disposer des droits nécessaires sur les textes, images, vidéos et fichiers qu'ils importent. Les contenus générés doivent respecter les lois applicables et les droits des tiers.</p><h3>Confidentialité</h3><p>WINNER utilise les informations de compte pour fournir le service, sécuriser les accès et gérer les créations. Les fichiers et données personnelles ne sont pas rendus publics sans action de l'utilisateur.</p><h3>Mentions légales</h3><p>WINNER — plateforme de création assistée par intelligence artificielle. Les coordonnées de l'éditeur seront complétées avant l'ouverture commerciale.</p><p>Contact : contact@getwinner.com</p></div>}
