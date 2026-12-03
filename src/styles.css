@@ -50,3 +50,8 @@
 .legal-modal{max-width:620px}
 .legal-modal h3{font-size:13px;margin:12px 0 5px}
 .legal-modal p{font-size:11px;line-height:1.7;color:#b7b9ca}
+
+.selection-mode{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+.selection-mode button{border:1px solid #39334f;background:#101326;color:#b8b9cc;border-radius:9px;padding:11px;font-size:10px;font-weight:800}
+.selection-mode button.selected{border-color:#8b5cf6;background:#281d48;color:#e3d7ff}
+.recommendation-state{padding:16px;border:1px solid #59458b;border-radius:11px;background:#19152d;color:#c8baff;font-size:11px;line-height:1.6;margin-bottom:17px}
