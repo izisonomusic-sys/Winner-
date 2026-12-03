@@ -18,8 +18,8 @@ Deno.serve(async(req:Request)=>{
  if(modelError||!model)return reply({error:"MODEL_NOT_FOUND"},404);
  const provider=(model as any).ai_providers;
  if(model.status!=="active"||provider?.status!=="active")return reply({error:"MODEL_NOT_READY"},409);
- if(!["higgsfield","fal"].includes(provider.code))return reply({error:"PROVIDER_ADAPTER_NOT_READY",provider:provider.name},501);
- const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):Deno.env.get("FAL_KEY");
+ if(!["higgsfield","fal","elevenlabs"].includes(provider.code))return reply({error:"PROVIDER_ADAPTER_NOT_READY",provider:provider.name},501);
+ const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="elevenlabs"?Deno.env.get("ELEVENLABS_API_KEY"):Deno.env.get("FAL_KEY");
  if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
  const path=String(model.api_provider_model||"");
  if(!path||path.startsWith("/")||path.includes(".."))return reply({error:"MODEL_API_PATH_NOT_CONFIGURED",model:model.name},409);
@@ -27,7 +27,7 @@ Deno.serve(async(req:Request)=>{
  const parameters=body.parameters&&typeof body.parameters==="object"?body.parameters:{};
  const maxClip=Number(model.capabilities?.max_duration_seconds||30);
  const requiresSegmentation=model.modality==="video"&&duration>maxClip;
- if(model.capabilities?.requires_video_reference&&!parameters.video_url)return reply({error:"VIDEO_REFERENCE_REQUIRED",message:"Ce modèle nécessite une vidéo de référence."},400);
+ if(model.capabilities?.requires_video_reference&&!parameters.video_url)return reply({error:"VIDEO_REFERENCE_REQUIRED",message:"Ce modèle nécessite une vidéo de référence. Ajoutez une vidéo avant de lancer la création."},400);
  const {data:reservation,error:reserveError}=await userClient.rpc("reserve_generation_credits",{
   p_model_id:modelId,p_duration_seconds:duration,p_resolution:resolution,p_prompt:prompt,
   p_parameters:{...parameters,aspect_ratio:String(body.aspect_ratio||"9:16")},
@@ -37,6 +37,46 @@ Deno.serve(async(req:Request)=>{
  if(!reservation?.ok)return reply(reservation,402);
  if(reservation.duplicate)return reply(reservation);
  const jobId=String(reservation.job_id);
+ if(provider.code==="elevenlabs"){
+  const musicKey=Deno.env.get("ELEVENLABS_API_KEY");
+  if(!musicKey){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"ELEVENLABS_API_KEY_MISSING",p_error_message:"Clé ElevenLabs manquante."});
+   return reply({error:"ELEVENLABS_API_KEY_MISSING"},503);
+  }
+  if(model.modality!=="music"){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"ELEVENLABS_MODEL_UNSUPPORTED",p_error_message:"Ce modèle ElevenLabs ne prend en charge que la musique."});
+   return reply({error:"ELEVENLABS_MODEL_UNSUPPORTED"},400);
+  }
+  const musicResponse=await fetch("https://api.elevenlabs.io/v1/music?output_format=mp3_48000_192",{
+   method:"POST",headers:{"xi-api-key":musicKey,"Content-Type":"application/json"},
+   body:JSON.stringify({prompt,music_length_ms:Math.min(300000,Math.max(30000,duration*1000)),model_id:"music_v2_5"})
+  });
+  if(!musicResponse.ok){
+   const detail=await musicResponse.text().catch(()=>"");
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"ELEVENLABS_GENERATION_FAILED",p_error_message:detail.slice(0,450)||musicResponse.statusText});
+   return reply({error:"ELEVENLABS_GENERATION_FAILED",message:detail.slice(0,250)||"ElevenLabs a refusé la génération."},502);
+  }
+  const audioBytes=new Uint8Array(await musicResponse.arrayBuffer());
+  if(!audioBytes.byteLength){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"ELEVENLABS_EMPTY_AUDIO",p_error_message:"ElevenLabs a retourné un fichier audio vide."});
+   return reply({error:"ELEVENLABS_EMPTY_AUDIO"},502);
+  }
+  const contentType=musicResponse.headers.get("content-type")||"audio/mpeg";
+  const objectPath=user.id+"/"+jobId+"/result.mp3";
+  const {error:uploadError}=await admin.storage.from("winner-creations").upload(objectPath,audioBytes,{contentType,upsert:true});
+  if(uploadError){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"STORAGE_UPLOAD_FAILED",p_error_message:uploadError.message});
+   return reply({error:"STORAGE_UPLOAD_FAILED",message:uploadError.message},500);
+  }
+  const {error:assetError}=await admin.from("generation_assets").upsert({generation_job_id:jobId,user_id:user.id,asset_type:"audio",bucket_id:"winner-creations",object_path:objectPath,mime_type:contentType,size_bytes:audioBytes.byteLength,duration_seconds:duration},{onConflict:"generation_job_id,asset_type"});
+  if(assetError){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"ASSET_RECORD_FAILED",p_error_message:assetError.message});
+   return reply({error:"ASSET_RECORD_FAILED",message:assetError.message},500);
+  }
+  const {error:settleError}=await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:true});
+  if(settleError)return reply({error:"CREDIT_SETTLEMENT_FAILED",message:settleError.message},500);
+  return reply({ok:true,job_id:jobId,status:"succeeded",credits:reservation.credits,balance:reservation.balance});
+ }
  if(requiresSegmentation){
   const {data:segmentsCount,error:segmentError}=await admin.rpc("plan_video_segments",{p_job_id:jobId,p_max_clip_seconds:maxClip});
   if(segmentError){
@@ -47,7 +87,23 @@ Deno.serve(async(req:Request)=>{
    message:"Projet vidéo découpé en "+segmentsCount+" séquences. Le worker va les générer puis assembler le fichier final."});
  }
  const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:"https://queue.fal.run/"+path;
- const providerBody=provider.code==="higgsfield"
+ let providerBody:any;
+ if(provider.code==="higgsfield"&&model.code==="genjutsu_restyle"){
+  let presetId=String(parameters.preset_id||"");
+  if(!presetId){
+   const presetsResponse=await fetch("https://api.higgsfield.ai/models/higgsfield/genjutsu/restyle/v1.0/presets",{headers:{"Authorization":"Key "+apiKey}});
+   const presetsData=await presetsResponse.json().catch(()=>({}));
+   const presetList=Array.isArray(presetsData)?presetsData:(presetsData.presets||presetsData.data||presetsData.results||[]);
+   const first=Array.isArray(presetList)?presetList[0]:null;
+   presetId=String(first?.id||first?.preset_id||"");
+  }
+  if(!presetId){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"GENJUTSU_PRESET_NOT_FOUND",p_error_message:"Aucun preset Genjutsu disponible."});
+   return reply({error:"GENJUTSU_PRESET_NOT_FOUND",message:"Impossible de récupérer les styles Genjutsu pour le moment."},502);
+  }
+  providerBody={video_url:String(parameters.video_url),preset_id:presetId,resolution};
+ }else{
+  providerBody=provider.code==="higgsfield"
   ?{prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
   :model.modality==="music"
     ?(path.includes("ace-step")
@@ -60,6 +116,7 @@ Deno.serve(async(req:Request)=>{
     :model.modality==="video"
       ?{prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
       :{prompt,...parameters};
+ }
  const apiResponse=await fetch(providerUrl,{
   method:"POST",headers:{"Authorization":"Key "+apiKey,"Content-Type":"application/json"},
   body:JSON.stringify(providerBody)
