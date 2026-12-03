@@ -1,52 +1,226 @@
-import { useEffect,useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { supabase } from './lib/supabase';
-import { ArrowRight,AudioLines,BarChart3,ChevronDown,Clapperboard,Download,Film,Image as ImageIcon,Layers,LogOut,Menu,Music2,Play,Plus,ShieldCheck,Sparkles,Wallet,X } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
+import { supabase } from './lib/supabase';
+import {
+  ArrowRight, AudioLines, Check, ChevronDown, Clapperboard, Download, Film,
+  Image as ImageIcon, Library, LogOut, Menu, Music2, Plus, Settings,
+  ShieldCheck, Sparkles, UserRound, Wallet, X, Zap
+} from 'lucide-react';
 
-type Page='home'|'video'|'image'|'music'|'library'|'wallet'|'plans'|'settings';
-const money=(n:number)=>new Intl.NumberFormat('fr-FR').format(n)+' crédits';
+type Page = 'home'|'ad'|'video'|'image'|'music'|'library'|'wallet'|'profile'|'settings'|'legal';
+type Provider = { id:string; code:string; name:string; status:string };
+type Model = { id:string; provider_id:string; code:string; name:string; modality:string; status:string; capabilities?:Record<string,unknown> };
+const money = (n:number) => new Intl.NumberFormat('fr-FR').format(n);
+const durationOptions = [5,10,15,20,30,45,60,90,120,180,240,300];
+
 function App(){
- const [session,setSession]=useState<Session|null>(null);
- const [authOpen,setAuthOpen]=useState(false);
- const [authMode,setAuthMode]=useState<'signup'|'login'>('signup');
- const [page,setPage]=useState<Page>('home');
- const [mobileNav,setMobileNav]=useState(false);
- const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [confirm,setConfirm]=useState('');
- const [displayName,setDisplayName]=useState(''); const [phone,setPhone]=useState('');
- const [authError,setAuthError]=useState(''); const [authBusy,setAuthBusy]=useState(false);
- const [credits,setCredits]=useState(0); const [userName,setUserName]=useState('Créateur');
- const [notice,setNotice]=useState('');
- useEffect(()=>{ if(!supabase)return; supabase.auth.getSession().then(({data})=>setSession(data.session)); const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s)); return()=>subscription.unsubscribe();},[]);
- useEffect(()=>{ if(!session||!supabase)return; let active=true; const load=async()=>{const [{data:profile},{data:wallet}]=await Promise.all([supabase!.from('profiles').select('display_name').eq('id',session.user.id).maybeSingle(),supabase!.from('credit_wallets').select('balance').eq('user_id',session.user.id).maybeSingle()]); if(active){setUserName(profile?.display_name||session.user.email?.split('@')[0]||'Créateur');setCredits(wallet?.balance||0);}}; load(); return()=>{active=false};},[session]);
- const openAuth=(mode:'signup'|'login')=>{setAuthMode(mode);setAuthOpen(true);setAuthError('');};
- const submitAuth=async(e:FormEvent)=>{e.preventDefault();setAuthError(''); if(!supabase){setAuthError('Connexion Supabase non configurée.');return;} if(password.length<8){setAuthError('Le mot de passe doit contenir au moins 8 caractères.');return;} if(authMode==='signup'&&password!==confirm){setAuthError('Les mots de passe ne correspondent pas.');return;} setAuthBusy(true); try{if(authMode==='signup'){const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name:displayName,phone_e164:phone||null}}});if(error)throw error;if(!data.session){setAuthError('Le compte est créé. La confirmation email est encore activée dans Supabase : désactive-la pour une connexion immédiate.');}else{setAuthOpen(false);setNotice('Bienvenue sur WINNER !');}}else{const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;setAuthOpen(false);setNotice('Connexion réussie.');}}catch(err){setAuthError(err instanceof Error?err.message:'Une erreur est survenue.');}finally{setAuthBusy(false);}};
- const signOut=async()=>{await supabase?.auth.signOut();setPage('home');};
- const nav:[Page,string,any][]=[['home','Vue d’ensemble',Layers],['video','Studio vidéo',Clapperboard],['image','Studio image',ImageIcon],['music','Studio musique',Music2],['library','Mes créations',Film],['wallet','Portefeuille',Wallet],['plans','Abonnements',BarChart3]];
- const titles:Record<Page,string>={home:'Votre espace créatif',video:'Studio vidéo publicitaire',image:'Studio image',music:'Studio musique',library:'Mes créations',wallet:'Mon portefeuille',plans:'Abonnements',settings:'Paramètres'};
- const studio=(kind:'video'|'image'|'music')=>{setPage(kind);setMobileNav(false)};
- const protectedGo=(p:Page)=>{if(!session){openAuth('signup');return;}setPage(p);setMobileNav(false);};
- return <div className="app-shell">
- {!session?<><header className="public-header"><a className="brand" href="#" onClick={e=>{e.preventDefault();setPage('home')}}><span className="brand-mark">W</span><span>WINNER<span className="brand-dot">.</span></span></a><nav className="public-nav"><a href="#studios">Studios</a><a href="#how">Comment ça marche</a><a href="#pricing">Tarifs</a></nav><div className="header-actions"><button className="btn-ghost" onClick={()=>openAuth('login')}>Connexion</button><button className="btn-primary small" onClick={()=>openAuth('signup')}>Commencer gratuitement <ArrowRight size={15}/></button></div></header>
- <main><section className="hero"><div className="hero-copy"><div className="eyebrow"><Sparkles size={14}/> LE STUDIO CRÉATIF IA POUR L'AFRIQUE</div><h1>Vos idées méritent<br/><span>de devenir virales.</span></h1><p className="hero-lead">Créez des vidéos publicitaires, des images et de la musique avec les meilleurs modèles d'intelligence artificielle. Un seul espace. Une infinité de possibilités.</p><div className="hero-actions"><button className="btn-primary" onClick={()=>openAuth('signup')}>Créer mon compte <ArrowRight size={17}/></button><button className="btn-outline" onClick={()=>document.getElementById('studios')?.scrollIntoView({behavior:'smooth'})}><Play size={15}/> Découvrir les studios</button></div><div className="hero-proof"><span><ShieldCheck size={15}/> Paiement adapté à l'Afrique</span><span><Layers size={15}/> Plusieurs modèles IA</span></div></div><div className="hero-art"><div className="orb orb-a"/><div className="orb orb-b"/><div className="creative-window"><div className="window-top"><span/><span/><span/><b>WINNER STUDIO</b></div><div className="preview-card"><div className="preview-glow"><Sparkles size={32}/><strong>Imaginez.</strong><span>Créez votre prochaine publicité.</span></div><div className="preview-tag">AI VIDEO STUDIO</div></div><div className="window-bottom"><span><AudioLines size={15}/> Génération créative</span><span className="live-dot">● En ligne</span></div></div><div className="float-chip chip-one"><Clapperboard size={16}/> Vidéo IA</div><div className="float-chip chip-two"><ImageIcon size={16}/> Image IA</div><div className="float-chip chip-three"><Music2 size={16}/> Musique IA</div></div></section>
- <section className="studio-section" id="studios"><div className="section-heading"><div className="eyebrow">UN SEUL COMPTE, PLUSIEURS STUDIOS</div><h2>Tout ce qu'il faut pour créer.</h2><p>Choisissez votre studio et donnez vie à votre prochaine idée.</p></div><div className="studio-grid"><button className="studio-card video-card" onClick={()=>openAuth('signup')}><span className="studio-icon"><Clapperboard/></span><h3>Vidéo publicitaire</h3><p>Transformez un prompt ou une image en publicité vidéo prête pour vos réseaux.</p><span className="card-link">Explorer le studio <ArrowRight size={15}/></span></button><button className="studio-card image-card" onClick={()=>openAuth('signup')}><span className="studio-icon"><ImageIcon/></span><h3>Images créatives</h3><p>Créez des visuels produits, affiches et images professionnelles.</p><span className="card-link">Explorer le studio <ArrowRight size={15}/></span></button><button className="studio-card music-card" onClick={()=>openAuth('signup')}><span className="studio-icon"><Music2/></span><h3>Musique & audio</h3><p>Imaginez des chansons, ambiances et contenus audio originaux.</p><span className="card-link">Explorer le studio <ArrowRight size={15}/></span></button><button className="studio-card swap-card" onClick={()=>openAuth('signup')}><span className="studio-icon"><Layers/></span><h3>Person Swap</h3><p>Transformez une vidéo avec des références autorisées et consenties.</p><span className="card-link">Explorer le studio <ArrowRight size={15}/></span></button></div></section>
- <section className="how-section" id="how"><div><div className="eyebrow">SIMPLE ET TRANSPARENT</div><h2>De l'idée au contenu,<br/>en quelques étapes.</h2></div><div className="steps"><div><b>01</b><strong>Choisissez un studio</strong><p>Vidéo, image, musique ou transformation.</p></div><div><b>02</b><strong>Sélectionnez votre modèle</strong><p>Choisissez vous-même ou laissez WINNER recommander.</p></div><div><b>03</b><strong>Créez et téléchargez</strong><p>Retrouvez vos créations dans votre bibliothèque.</p></div></div></section>
- <section className="pricing-strip" id="pricing"><div><div className="eyebrow">COMMENCEZ À VOTRE RYTHME</div><h2>Des crédits pour créer à votre façon.</h2><p>Rechargez quand vous le souhaitez ou choisissez un abonnement mensuel.</p></div><button className="btn-primary" onClick={()=>openAuth('signup')}>Découvrir WINNER <ArrowRight size={16}/></button></section></main>
- <footer className="public-footer"><a className="brand" href="#"><span className="brand-mark">W</span><span>WINNER<span className="brand-dot">.</span></span></a><span>© {new Date().getFullYear()} WINNER. Créez. Innovez. Gagnez.</span><div><a href="#studios">Studios</a><a href="#pricing">Tarifs</a><a href="mailto:contact@getwinner.com">Contact</a></div></footer></>:<div className="dashboard-layout"><aside className={mobileNav?'sidebar open':'sidebar'}><a className="brand sidebar-brand" href="#"><span className="brand-mark">W</span><span>WINNER<span className="brand-dot">.</span></span></a><div className="workspace-label">ESPACE PERSONNEL</div><nav className="side-nav">{nav.map(([p,label,Icon])=><button key={p} className={page===p?'active':''} onClick={()=>protectedGo(p)}><Icon size={18}/>{label}{p==='video'&&<span className="nav-new">NEW</span>}</button>)}</nav><div className="sidebar-bottom"><div className="help-card"><Sparkles size={17}/><strong>Besoin d'inspiration ?</strong><span>Donnez vie à votre prochaine idée.</span></div><button onClick={()=>setPage('settings')}><ShieldCheck size={17}/> Paramètres</button><button onClick={signOut}><LogOut size={17}/> Déconnexion</button></div></aside><div className="dashboard-main"><header className="dash-header"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><div><span className="breadcrumb">WINNER / ESPACE</span><h1>{titles[page]}</h1></div><div className="dash-user"><div className="credit-pill"><Sparkles size={15}/>{money(credits)}</div><div className="avatar">{userName.slice(0,1).toUpperCase()}</div><span>{userName}</span><ChevronDown size={15}/></div></header>{notice&&<div className="notice" onClick={()=>setNotice('')}>{notice}<X size={14}/></div>}<div className="dash-content">
- {page==='home'&&<><div className="welcome-banner"><div><span className="eyebrow">VOTRE ESPACE CRÉATIF</span><h2>Bonjour {userName} 👋<br/>Qu'allons-nous créer aujourd'hui ?</h2><p>Votre prochaine publicité peut commencer ici.</p><button className="btn-primary" onClick={()=>studio('video')}>Créer une vidéo <ArrowRight size={16}/></button></div><div className="banner-symbol"><Sparkles size={88}/></div></div><div className="metric-grid"><div className="metric-card"><span>Solde de crédits</span><strong>{credits}</strong><small>Un seul portefeuille</small></div><div className="metric-card"><span>Mes créations</span><strong>—</strong><small>Vos résultats apparaîtront ici</small></div><div className="metric-card"><span>Abonnement</span><strong>Free</strong><small>Évoluez selon vos besoins</small></div></div><div className="section-heading left"><h2>Choisir un studio</h2><p>Accédez directement à votre outil de création.</p></div><div className="quick-grid"><button onClick={()=>studio('video')}><Clapperboard/><b>Vidéo publicitaire</b><span>Créer une publicité</span></button><button onClick={()=>studio('image')}><ImageIcon/><b>Image IA</b><span>Créer un visuel</span></button><button onClick={()=>studio('music')}><Music2/><b>Musique IA</b><span>Créer un audio</span></button></div></>}
- {page==='video'&&<Studio title="Studio vidéo publicitaire" subtitle="Créez des vidéos pour vos produits, services et campagnes." credits={credits} setNotice={setNotice}/>}
- {page==='image'&&<Studio title="Studio image" subtitle="Créez des visuels et des images de produits." credits={credits} setNotice={setNotice}/>}
- {page==='music'&&<Studio title="Studio musique" subtitle="Créez des chansons et contenus audio." credits={credits} setNotice={setNotice}/>}
- {page==='library'&&<div className="empty-state"><Film size={38}/><h2>Votre bibliothèque créative</h2><p>Vos vidéos, images et musiques générées seront conservées ici.</p></div>}
- {page==='wallet'&&<><div className="wallet-hero"><div><span>Votre solde unique</span><strong>{credits} crédits</strong><small>Abonnements et achats alimentent le même portefeuille.</small></div><Wallet size={48}/></div><div className="empty-state compact"><h3>Historique des crédits</h3><p>Vos achats, bonus d'abonnement et consommations seront listés ici.</p></div></>}
- {page==='plans'&&<div className="plan-grid">{[['Creator','5 000','50'],['Pro','12 000','120'],['Studio','25 000','250'],['Agency','50 000','500']].map(([n,p,c])=><div className="plan-card" key={n}><span>{n}</span><strong>{p} F <small>/ mois</small></strong><b>{c} crédits inclus</b><p>Les crédits sont ajoutés à votre portefeuille unique.</p><button className="btn-outline" onClick={()=>setNotice('Les paiements seront activés après configuration des passerelles Mobile Money.')}>Choisir cette offre</button></div>)}</div>}
- {page==='settings'&&<div className="empty-state"><ShieldCheck size={36}/><h2>Paramètres du compte</h2><p>{session.user.email}</p></div>}
- </div></div></div>}
- {authOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAuthOpen(false)}}><div className="auth-modal"><button className="modal-close" onClick={()=>setAuthOpen(false)}><X/></button><div className="auth-logo"><span className="brand-mark">W</span></div><div className="eyebrow">BIENVENUE CHEZ WINNER</div><h2>{authMode==='signup'?'Créez votre compte':'Heureux de vous revoir'}</h2><p>{authMode==='signup'?'Un seul compte pour tous vos studios créatifs.':'Connectez-vous pour retrouver vos créations.'}</p><form onSubmit={submitAuth}>{authMode==='signup'&&<><label>Nom ou nom d'utilisateur<input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Votre nom" required/></label><label>Téléphone <span className="optional">facultatif</span><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+228 90 00 00 00"/></label></>}<label>Adresse email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.com" required/></label><label>Mot de passe<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum" required minLength={8}/></label>{authMode==='signup'&&<label>Confirmer le mot de passe<input type="password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Répétez le mot de passe" required minLength={8}/></label>}{authError&&<div className="auth-error">{authError}</div>}<button className="btn-primary auth-submit" disabled={authBusy}>{authBusy?'Veuillez patienter…':authMode==='signup'?'Créer mon compte':'Se connecter'} <ArrowRight size={16}/></button></form><div className="auth-switch">{authMode==='signup'?'Vous avez déjà un compte ?':'Vous n’avez pas de compte ?'} <button onClick={()=>{setAuthMode(authMode==='signup'?'login':'signup');setAuthError('')}}>{authMode==='signup'?'Connexion':'Créer un compte'}</button></div><small className="auth-terms">En continuant, vous acceptez les conditions d'utilisation de WINNER.</small></div></div>}
- </div>;
+  const [session,setSession]=useState<Session|null>(null);
+  const [authOpen,setAuthOpen]=useState(false);
+  const [authMode,setAuthMode]=useState<'signup'|'login'>('signup');
+  const [page,setPage]=useState<Page>('home');
+  const [mobileNav,setMobileNav]=useState(false);
+  const [email,setEmail]=useState('');
+  const [password,setPassword]=useState('');
+  const [confirm,setConfirm]=useState('');
+  const [displayName,setDisplayName]=useState('');
+  const [authError,setAuthError]=useState('');
+  const [authBusy,setAuthBusy]=useState(false);
+  const [credits,setCredits]=useState(0);
+  const [userName,setUserName]=useState('Créateur');
+  const [notice,setNotice]=useState('');
+  const [providers,setProviders]=useState<Provider[]>([]);
+  const [models,setModels]=useState<Model[]>([]);
+  const [newsletterEmail,setNewsletterEmail]=useState('');
+  const [newsletterNotice,setNewsletterNotice]=useState('');
+  const [walletAmount,setWalletAmount]=useState('50');
+  const [profileName,setProfileName]=useState('');
+
+  useEffect(()=>{
+    if(!supabase)return;
+    supabase.auth.getSession().then(({data})=>setSession(data.session));
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));
+    return()=>subscription.unsubscribe();
+  },[]);
+
+  useEffect(()=>{
+    if(!supabase)return;
+    Promise.all([
+      supabase.from('ai_providers').select('id,code,name,status').order('name'),
+      supabase.from('ai_models').select('id,provider_id,code,name,modality,status,capabilities').order('name')
+    ]).then(([p,m])=>{
+      if(p.data)setProviders(p.data as Provider[]);
+      if(m.data)setModels(m.data as Model[]);
+    });
+  },[]);
+
+  useEffect(()=>{
+    if(!session||!supabase)return;
+    let active=true;
+    const load=async()=>{
+      const [{data:profile},{data:wallet}]=await Promise.all([
+        supabase!.from('profiles').select('display_name').eq('id',session.user.id).maybeSingle(),
+        supabase!.from('credit_wallets').select('balance').eq('user_id',session.user.id).maybeSingle()
+      ]);
+      if(active){
+        const name=profile?.display_name||session.user.user_metadata?.display_name||session.user.email?.split('@')[0]||'Créateur';
+        setUserName(name); setProfileName(name); setCredits(Number(wallet?.balance||0));
+      }
+    };
+    load();
+    return()=>{active=false;};
+  },[session]);
+
+  const openAuth=(mode:'signup'|'login')=>{setAuthMode(mode);setAuthOpen(true);setAuthError('');};
+  const submitAuth=async(e:FormEvent)=>{
+    e.preventDefault(); setAuthError('');
+    if(!supabase){setAuthError('La connexion Supabase doit être configurée.');return;}
+    if(password.length<8){setAuthError('Le mot de passe doit contenir au moins 8 caractères.');return;}
+    if(authMode==='signup'&&password!==confirm){setAuthError('Les mots de passe ne correspondent pas.');return;}
+    if(authMode==='signup'&&!displayName.trim()){setAuthError('Entre ton nom.');return;}
+    setAuthBusy(true);
+    try{
+      if(authMode==='signup'){
+        const {data,error}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{display_name:displayName.trim()}}});
+        if(error)throw error;
+        if(!data.session){
+          setAuthError('Le compte a été créé, mais Supabase demande encore une confirmation email. Pour activer l’accès direct, désactive « Confirm email » dans Authentication > Providers > Email du projet WINNER.');
+        }else{setAuthOpen(false);setNotice('Bienvenue sur WINNER !');}
+      }else{
+        const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password});
+        if(error)throw error;
+        setAuthOpen(false);setNotice('Connexion réussie.');
+      }
+    }catch(err){setAuthError(err instanceof Error?err.message:'Une erreur est survenue.');}
+    finally{setAuthBusy(false);}
+  };
+
+  const signOut=async()=>{await supabase?.auth.signOut();setPage('home');};
+  const go=(p:Page)=>{if(!session){openAuth('signup');return;}setPage(p);setMobileNav(false);};
+  const nav=[
+    ['home','Vue d’ensemble',Sparkles],['ad','Créer une publicité',Zap],['video','Vidéo IA',Clapperboard],
+    ['image','Créer une image',ImageIcon],['music','Créer une musique',Music2],
+    ['library','Ma bibliothèque',Library],['wallet','Mes crédits',Wallet],
+    ['profile','Mon profil',UserRound],['settings','Paramètres',Settings]
+  ] as const;
+  const titles:Record<Page,string>={home:'Votre espace créatif',ad:'Créer une publicité',video:'Créer une vidéo avec IA',image:'Créer une image',music:'Créer une musique',library:'Ma bibliothèque',wallet:'Mon portefeuille',profile:'Mon profil',settings:'Paramètres',legal:'Informations légales'};
+
+  const subscribeNewsletter=async(e:FormEvent)=>{
+    e.preventDefault();setNewsletterNotice('');
+    if(!supabase){setNewsletterNotice('Le service newsletter sera disponible après configuration.');return;}
+    const normalized=newsletterEmail.trim().toLowerCase();
+    const {error}=await supabase.from('newsletter_subscribers').insert({email:normalized});
+    if(error&&error.code!=='23505'){setNewsletterNotice('Inscription impossible pour le moment.');return;}
+    setNewsletterNotice('Merci ! Votre adresse est inscrite à la newsletter.');setNewsletterEmail('');
+  };
+
+  const saveProfile=async(e:FormEvent)=>{
+    e.preventDefault();
+    if(!supabase)return;
+    const name=profileName.trim();
+    const {error}=await supabase.auth.updateUser({data:{display_name:name}});
+    if(error){setNotice(error.message);return;}
+    await supabase.from('profiles').update({display_name:name}).eq('id',session!.user.id);
+    setUserName(name);setNotice('Profil mis à jour.');
+  };
+
+  return <div className="app-shell">
+    {!session ? <>
+      <header className="public-header">
+        <a className="brand" href="#" onClick={e=>{e.preventDefault();setPage('home')}}><span className="brand-mark">W</span><span>WINNER<span className="brand-dot">.</span></span></a>
+        <nav className="public-nav"><a href="#studios">Studios</a><a href="#how">Comment ça marche</a><a href="#pricing">Crédits</a></nav>
+        <div className="header-actions"><button className="btn-ghost" onClick={()=>openAuth('login')}>Connexion</button><button className="btn-primary small" onClick={()=>openAuth('signup')}>Créer mon compte <ArrowRight size={15}/></button></div>
+      </header>
+      <main>
+        <section className="hero">
+          <div className="hero-copy"><div className="eyebrow"><Sparkles size={14}/> LE STUDIO CRÉATIF IA POUR L'AFRIQUE</div>
+            <h1>Vos idées méritent<br/><span>de devenir virales.</span></h1>
+            <p className="hero-lead">Créez des vidéos publicitaires, des vidéos IA, des images et de la musique avec plusieurs intelligences artificielles depuis une seule plateforme.</p>
+            <div className="hero-actions"><button className="btn-primary" onClick={()=>openAuth('signup')}>Créer mon compte <ArrowRight size={17}/></button><button className="btn-outline" onClick={()=>document.getElementById('studios')?.scrollIntoView({behavior:'smooth'})}>Découvrir les studios</button></div>
+            <div className="hero-proof"><span><ShieldCheck size={15}/> Paiement adapté à l'Afrique</span><span><LayersIcon/> Plusieurs fournisseurs IA</span></div>
+          </div>
+          <div className="hero-art"><div className="orb orb-a"/><div className="orb orb-b"/><div className="creative-window"><div className="window-top"><span/><span/><span/><b>WINNER STUDIO</b></div><div className="preview-card"><div className="preview-glow"><Sparkles size={32}/><strong>Imaginez.</strong><span>Créez votre prochaine publicité.</span></div><div className="preview-tag">AI VIDEO STUDIO</div></div><div className="window-bottom"><span><AudioLines size={15}/> Création intelligente</span><span className="live-dot">● En ligne</span></div></div><div className="float-chip chip-one"><Clapperboard size={16}/> Vidéo IA</div><div className="float-chip chip-two"><ImageIcon size={16}/> Image IA</div><div className="float-chip chip-three"><Music2 size={16}/> Musique IA</div></div>
+        </section>
+        <section className="studio-section" id="studios"><div className="section-heading"><div className="eyebrow">UN SEUL COMPTE, PLUSIEURS STUDIOS</div><h2>Tout ce qu'il faut pour créer.</h2><p>Des outils simples pour transformer vos idées en contenus.</p></div>
+          <div className="studio-grid">
+            <button className="studio-card video-card" onClick={()=>openAuth('signup')}><span className="studio-icon"><Zap/></span><h3>Créer une publicité</h3><p>Concevez une vidéo promotionnelle pour vos produits et services.</p><span className="card-link">Découvrir <ArrowRight size={15}/></span></button>
+            <button className="studio-card swap-card" onClick={()=>openAuth('signup')}><span className="studio-icon"><Clapperboard/></span><h3>Créer une vidéo avec IA</h3><p>Générez des vidéos pour TikTok, Instagram, Facebook et YouTube.</p><span className="card-link">Découvrir <ArrowRight size={15}/></span></button>
+            <button className="studio-card image-card" onClick={()=>openAuth('signup')}><span className="studio-icon"><ImageIcon/></span><h3>Créer une image</h3><p>Créez des affiches et des photos professionnelles de produits.</p><span className="card-link">Découvrir <ArrowRight size={15}/></span></button>
+            <button className="studio-card music-card" onClick={()=>openAuth('signup')}><span className="studio-icon"><Music2/></span><h3>Créer une musique</h3><p>Imaginez des chansons, des voix et des contenus audio.</p><span className="card-link">Découvrir <ArrowRight size={15}/></span></button>
+          </div>
+        </section>
+        <section className="how-section" id="how"><div><div className="eyebrow">SIMPLE ET TRANSPARENT</div><h2>De l'idée au contenu,<br/>en quelques étapes.</h2></div><div className="steps"><div><b>01</b><strong>Choisissez votre IA</strong><p>Sélectionnez un fournisseur puis un modèle compatible.</p></div><div><b>02</b><strong>Personnalisez</strong><p>Décrivez votre idée, la durée et la qualité.</p></div><div><b>03</b><strong>Créez et téléchargez</strong><p>Retrouvez les résultats dans votre bibliothèque.</p></div></div></section>
+        <section className="pricing-strip" id="pricing"><div><div className="eyebrow">COMMENCEZ À VOTRE RYTHME</div><h2>Un portefeuille unique de crédits.</h2><p>Achetez des crédits à tout moment ou recevez ceux de votre abonnement dans le même solde.</p></div><button className="btn-primary" onClick={()=>openAuth('signup')}>Commencer gratuitement <ArrowRight size={16}/></button></section>
+      </main>
+      <footer className="public-footer full-footer">
+        <div className="footer-main"><div className="footer-brand"><a className="brand" href="#"><span className="brand-mark">W</span><span>WINNER<span className="brand-dot">.</span></span></a><p>La création par intelligence artificielle, accessible à tous les créateurs africains.</p><span className="footer-slogan">Créez. Innovez. Gagnez.</span></div>
+          <div className="footer-links"><strong>Plateforme</strong><a href="#studios">Nos studios</a><a href="#how">Comment ça marche</a><a href="#pricing">Crédits et abonnements</a></div>
+          <div className="footer-links"><strong>Informations</strong><a href="#terms" onClick={e=>{e.preventDefault();setPage('legal')}}>Conditions d'utilisation</a><a href="#privacy" onClick={e=>{e.preventDefault();setPage('legal')}}>Politique de confidentialité</a><a href="#legal" onClick={e=>{e.preventDefault();setPage('legal')}}>Mentions légales</a></div>
+          <form className="newsletter" onSubmit={subscribeNewsletter}><strong>Newsletter</strong><p>Recevez les nouveautés et conseils de création IA.</p><div><input type="email" required value={newsletterEmail} onChange={e=>setNewsletterEmail(e.target.value)} placeholder="Votre adresse email"/><button aria-label="S'inscrire à la newsletter"><ArrowRight size={17}/></button></div>{newsletterNotice&&<small>{newsletterNotice}</small>}</form>
+        </div>
+        <div className="footer-bottom"><span>© {new Date().getFullYear()} WINNER. Tous droits réservés.</span><span>Conçu pour les créateurs d'Afrique.</span><a href="mailto:contact@getwinner.com">Contact</a></div>
+      </footer>
+    </> : <div className="dashboard-layout">
+      <aside className={mobileNav?'sidebar open':'sidebar'}><a className="brand sidebar-brand" href="#"><span className="brand-mark">W</span><span>WINNER<span className="brand-dot">.</span></span></a><div className="workspace-label">ESPACE PERSONNEL</div><nav className="side-nav">{nav.map(([p,label,Icon])=><button key={p} className={page===p?'active':''} onClick={()=>go(p)}><Icon size={18}/>{label}{p==='video'&&<span className="nav-new">NEW</span>}</button>)}</nav><div className="sidebar-bottom"><div className="help-card"><Sparkles size={17}/><strong>Besoin d'inspiration ?</strong><span>Donnez vie à votre prochaine idée.</span></div><button onClick={()=>go('settings')}><Settings size={17}/> Paramètres</button><button onClick={signOut}><LogOut size={17}/> Déconnexion</button></div></aside>
+      <div className="dashboard-main"><header className="dash-header"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(!mobileNav)}><Menu/></button><div><span className="breadcrumb">WINNER / ESPACE</span><h1>{titles[page]}</h1></div><div className="dash-user"><button className="credit-pill" onClick={()=>go('wallet')}><Sparkles size={15}/>{money(credits)} crédits</button><div className="avatar">{userName.slice(0,1).toUpperCase()}</div><span>{userName}</span><ChevronDown size={15}/></div></header>
+        {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice}<X size={14}/></div>}
+        <div className="dash-content">
+          {page==='home'&&<><div className="welcome-banner"><div><span className="eyebrow">VOTRE ESPACE CRÉATIF</span><h2>Bonjour {userName} 👋<br/>Qu'allons-nous créer aujourd'hui ?</h2><p>Choisissez un studio pour commencer.</p><button className="btn-primary" onClick={()=>go('ad')}>Créer une publicité <ArrowRight size={16}/></button></div><div className="banner-symbol"><Sparkles size={88}/></div></div>
+            <div className="animated-promo"><div className="promo-image"><Clapperboard size={52}/><span>WINNER AI STUDIO</span></div><div className="promo-copy"><span className="eyebrow">VOTRE STUDIO DE CRÉATION</span><h2>Créez vos vidéos avec tous les modèles IA grâce à notre plateforme.</h2><p>Un seul espace pour imaginer, produire et conserver vos contenus.</p></div></div>
+            <div className="section-heading left"><h2>Que souhaitez-vous créer ?</h2><p>Choisissez votre espace de création.</p></div>
+            <div className="quick-grid four-grid">
+              <button onClick={()=>go('ad')}><Zap/><b>Créer une publicité</b><span>Vidéo promotionnelle</span><ArrowRight size={15}/></button>
+              <button onClick={()=>go('video')}><Clapperboard/><b>Créer une vidéo avec IA</b><span>Vidéos pour les réseaux</span><ArrowRight size={15}/></button>
+              <button onClick={()=>go('image')}><ImageIcon/><b>Créer une image</b><span>Visuels et affiches</span><ArrowRight size={15}/></button>
+              <button onClick={()=>go('music')}><Music2/><b>Créer une musique</b><span>Chansons et audio</span><ArrowRight size={15}/></button>
+            </div>
+          </>}
+          {(page==='video'||page==='ad'||page==='image'||page==='music')&&<Studio key={page} kind={page} title={titles[page]} credits={credits} providers={providers} models={models} setNotice={setNotice}/>}
+          {page==='library'&&<div className="empty-state"><Library size={38}/><h2>Votre bibliothèque</h2><p>Vos vidéos, images et musiques seront enregistrées ici après génération.</p></div>}
+          {page==='wallet'&&<div className="wallet-page"><div className="wallet-hero"><div><span>Votre portefeuille unique</span><strong>{money(credits)} crédits</strong><small>Achats et abonnements alimentent ce même solde.</small></div><Wallet size={48}/></div><form className="buy-credits" onSubmit={e=>{e.preventDefault();setNotice('Le paiement Mobile Money sera activé après configuration des passerelles. Aucun crédit ne sera ajouté avant confirmation du paiement.')}}><h2>Acheter des crédits</h2><label>Nombre de crédits<input type="number" min="10" step="10" value={walletAmount} onChange={e=>setWalletAmount(e.target.value)}/></label><div className="wallet-price">Montant indicatif : <strong>{money(Math.max(0,Number(walletAmount)||0)*100)} FCFA</strong></div><button className="btn-primary" type="submit">Continuer vers le paiement <ArrowRight size={16}/></button><small>1 crédit = 100 FCFA. Le solde sera crédité uniquement après confirmation serveur du paiement.</small></form></div>}
+          {page==='profile'&&<form className="settings-card" onSubmit={saveProfile}><h2>Informations personnelles</h2><label>Nom<input value={profileName} onChange={e=>setProfileName(e.target.value)} required/></label><label>Adresse email<input value={session.user.email||''} disabled/></label><button className="btn-primary">Enregistrer les modifications</button></form>}
+          {page==='settings'&&<div className="settings-card"><h2>Paramètres du compte</h2><div><span>Adresse email</span><strong>{session.user.email}</strong></div><div><span>Authentification</span><strong>Email et mot de passe</strong></div><div><span>Portefeuille</span><strong>Un seul solde de crédits</strong></div><button className="btn-outline" onClick={()=>go('profile')}>Modifier mon profil</button></div>}
+          {page==='legal'&&<div className="settings-card legal-card"><h2>Informations légales WINNER</h2><h3>Conditions d'utilisation</h3><p>Les utilisateurs doivent disposer des droits nécessaires sur les textes, images, vidéos et fichiers qu'ils importent. Les contenus générés doivent respecter les lois applicables et les droits des tiers.</p><h3>Confidentialité</h3><p>WINNER utilise les informations de compte pour fournir le service, sécuriser les accès et gérer les créations. Les fichiers et données personnelles ne sont pas rendus publics sans action de l'utilisateur.</p><h3>Mentions légales</h3><p>WINNER — plateforme de création assistée par intelligence artificielle. Les coordonnées de l'éditeur seront complétées avant l'ouverture commerciale.</p><p>Contact : contact@getwinner.com</p></div>}
+        </div>
+      </div>
+    </div>}
+    {authOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAuthOpen(false)}}><div className="auth-modal"><button className="modal-close" onClick={()=>setAuthOpen(false)}><X/></button><div className="auth-logo"><span className="brand-mark">W</span></div><div className="eyebrow">BIENVENUE CHEZ WINNER</div><h2>{authMode==='signup'?'Créez votre compte':'Heureux de vous revoir'}</h2><p>{authMode==='signup'?'Un seul compte pour tous vos studios créatifs.':'Connectez-vous pour retrouver vos créations.'}</p><form onSubmit={submitAuth}>{authMode==='signup'&&<label>Nom complet<input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Votre nom" required/></label>}<label>Adresse email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.com" required/></label><label>Mot de passe<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum" required minLength={8}/></label>{authMode==='signup'&&<label>Confirmer le mot de passe<input type="password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Répétez le mot de passe" required minLength={8}/></label>}{authError&&<div className="auth-error">{authError}</div>}<button className="btn-primary auth-submit" disabled={authBusy}>{authBusy?'Veuillez patienter…':authMode==='signup'?'Créer mon compte':'Se connecter'} <ArrowRight size={16}/></button></form><div className="auth-switch">{authMode==='signup'?'Vous avez déjà un compte ?':'Vous n’avez pas de compte ?'} <button onClick={()=>{setAuthMode(authMode==='signup'?'login':'signup');setAuthError('')}}>{authMode==='signup'?'Connexion':'Créer un compte'}</button></div><small className="auth-terms">En continuant, vous acceptez les conditions d'utilisation et la politique de confidentialité de WINNER.</small></div></div>}
+  </div>;
 }
-function Studio({title,subtitle,credits,setNotice}:{title:string;subtitle:string;credits:number;setNotice:(s:string)=>void}){
- const [prompt,setPrompt]=useState(''); const [model,setModel]=useState('recommended'); const [duration,setDuration]=useState('10'); const [ratio,setRatio]=useState('9:16'); const [file,setFile]=useState<File|null>(null);
- return <div className="studio-workspace"><div className="studio-form"><div className="form-top"><div><span className="eyebrow">CRÉATION IA</span><h2>{title}</h2><p>{subtitle}</p></div><span className="studio-balance"><Sparkles size={14}/>{credits} crédits</span></div><label>Décrivez votre idée<textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Exemple : crée une publicité dynamique pour une nouvelle marque de boisson locale…"/></label><label className="upload-zone"><input type="file" accept="image/*,video/*,audio/*" onChange={e=>setFile(e.target.files?.[0]||null)}/><Plus size={22}/><b>{file?file.name:'Ajouter une image ou une vidéo de référence'}</b><span>Importez un fichier pour guider votre création.</span></label><div className="field-row"><label>Modèle<select value={model} onChange={e=>setModel(e.target.value)}><option value="recommended">WINNER recommande</option><option value="wan">Wan 3.0</option><option value="kling">Kling 4.0 Flash</option><option value="seedance">Seedance</option><option value="flux">Modèle économique</option></select></label>{title.toLowerCase().includes('vidéo')&&<label>Durée<select value={duration} onChange={e=>setDuration(e.target.value)}><option value="5">5 secondes</option><option value="10">10 secondes</option><option value="15">15 secondes</option><option value="20">20 secondes</option></select></label>}</div><label>Format<select value={ratio} onChange={e=>setRatio(e.target.value)}><option value="9:16">Vertical — 9:16</option><option value="16:9">Paysage — 16:9</option><option value="1:1">Carré — 1:1</option></select></label><div className="estimate-row"><span>Estimation</span><b>Prix affiché avant génération</b></div><button className="btn-primary generate-btn" onClick={()=>setNotice('Le moteur de génération sera activé après validation des API, des tarifs réels et des tests gratuits.')}> <Sparkles size={17}/> Préparer ma création</button><small className="form-disclaimer">Aucun crédit n'est débité tant que les tarifs et le fournisseur ne sont pas activés.</small></div><aside className="studio-aside"><div className="aside-preview"><div className="preview-empty"><Sparkles size={38}/><b>Votre création apparaîtra ici</b><span>Un aperçu sera disponible après génération.</span></div></div><div className="tip-card"><Sparkles size={18}/><b>Conseil WINNER</b><p>Décrivez le produit, le public visé, l'ambiance et le format souhaité pour obtenir une meilleure création.</p></div><div className="tip-card"><ShieldCheck size={18}/><b>Vos contenus restent à vous</b><p>Importez uniquement des contenus que vous avez le droit d'utiliser et des références de personnes consentantes.</p></div></aside></div>
+
+function LayersIcon(){return <span aria-hidden="true">✦</span>;}
+
+function Studio({kind,title,credits,providers,models,setNotice}:{kind:Page;title:string;credits:number;providers:Provider[];models:Model[];setNotice:(s:string)=>void}){
+  const modality=kind==='music'?'music':kind==='image'?'image':'video';
+  const eligible=useMemo(()=>models.filter(m=>m.modality===modality),[models,modality]);
+  const providerOptions=useMemo(()=>providers.filter(p=>eligible.some(m=>m.provider_id===p.id)),[providers,eligible]);
+  const [providerId,setProviderId]=useState('');
+  const [modelId,setModelId]=useState('');
+  const [prompt,setPrompt]=useState('');
+  const [duration,setDuration]=useState(10);
+  const [ratio,setRatio]=useState('9:16');
+  const [resolution,setResolution]=useState('720p');
+  const [file,setFile]=useState<File|null>(null);
+  const [quote,setQuote]=useState<{price_minor:number;credits:number}|null>(null);
+  const [quoteBusy,setQuoteBusy]=useState(false);
+  const [quoteError,setQuoteError]=useState('');
+  const [auto,setAuto]=useState(false);
+  const selectedProvider=providerOptions.find(p=>p.id===providerId);
+  const selectedModel=eligible.find(m=>m.id===modelId);
+  useEffect(()=>{if(!providerId&&providerOptions[0])setProviderId(providerOptions[0].id);},[providerId,providerOptions]);
+  useEffect(()=>{setModelId('');setQuote(null);},[providerId]);
+  useEffect(()=>{if(!selectedModel||modality!=='video'||!supabase){setQuote(null);return;}let alive=true;setQuoteBusy(true);setQuoteError('');supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:duration,p_resolution:resolution}).then(({data,error})=>{if(!alive)return;const row=Array.isArray(data)?data[0]:data;if(error||!row){setQuote(null);setQuoteError('Tarif non configuré pour ce modèle.');}else setQuote({price_minor:Number(row.price_minor),credits:Number(row.credits)});setQuoteBusy(false);});return()=>{alive=false;};},[selectedModel,duration,resolution,modality]);
+  const availableModels=eligible.filter(m=>m.provider_id===providerId);
+  const active=selectedModel?.status==='active'&&selectedProvider?.status==='active'&&!!quote;
+  const submit=(e:FormEvent)=>{e.preventDefault();if(!prompt.trim()){setNotice('Décris d’abord ta création.');return;}if(!selectedModel){setNotice('Sélectionne un fournisseur et un modèle.');return;}if(!active){setNotice('Ce modèle est encore en phase de validation ou son tarif n’est pas configuré. Aucune génération payante n’a été lancée.');return;}setNotice('La passerelle de génération sera activée après connexion sécurisée du fournisseur.');};
+  return <div className="studio-workspace"><form className="studio-form" onSubmit={submit}><div className="form-top"><div><span className="eyebrow">CRÉATION IA</span><h2>{title}</h2><p>Choisissez le fournisseur, puis un modèle disponible chez ce fournisseur.</p></div><span className="studio-balance"><Sparkles size={14}/>{money(credits)} crédits</span></div>
+    <div className="provider-select"><label>1. Sélectionnez votre IA<select value={providerId} onChange={e=>setProviderId(e.target.value)}><option value="">Choisir un fournisseur</option>{providerOptions.map(p=><option key={p.id} value={p.id}>{p.name} · {p.status==='active'?'Disponible':'En test'}</option>)}</select></label><div className="provider-logo">{(selectedProvider?.name||'IA').slice(0,2).toUpperCase()}</div></div>
+    <label>2. Sélectionnez le modèle<select value={modelId} onChange={e=>setModelId(e.target.value)} disabled={!providerId}><option value="">Choisir un modèle</option>{availableModels.map(m=><option key={m.id} value={m.id}>{m.name} · {m.status==='active'?'Actif':'En validation'}</option>)}</select></label>
+    <label>3. Décrivez votre création<textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Décrivez votre produit, le style, les mouvements de caméra, l’ambiance et le résultat souhaité…"/></label>
+    <label className="upload-zone"><input type="file" accept={modality==='video'?'image/*,video/*':modality==='image'?'image/*':'audio/*'} onChange={e=>setFile(e.target.files?.[0]||null)}/><Plus size={22}/><b>{file?file.name:'Ajouter un fichier de référence (facultatif)'}</b><span>Utilisez uniquement des fichiers que vous avez le droit d'utiliser.</span></label>
+    {modality==='video'&&<><div className="field-row"><label>4. Durée<select value={duration} onChange={e=>setDuration(Number(e.target.value))}>{durationOptions.map(d=><option key={d} value={d}>{d<60?d+' secondes':(d/60)+' minute(s)'}</option>)}</select></label><label>Format<select value={ratio} onChange={e=>setRatio(e.target.value)}><option value="9:16">Vertical — 9:16</option><option value="16:9">Paysage — 16:9</option><option value="1:1">Carré — 1:1</option></select></label></div><label>5. Résolution<select value={resolution} onChange={e=>setResolution(e.target.value)}><option value="480p">480p</option><option value="720p">720p HD</option><option value="1080p">1080p Full HD</option><option value="1440p">1440p</option></select></label></>}
+    <div className="estimate-row"><span>Crédits estimés</span><b>{quoteBusy?'Calcul…':quote?quote.credits+' crédits':quoteError||'Sélectionnez un modèle tarifé'}</b></div>{quote&&<div className="quote-price">Prix de référence : {money(quote.price_minor)} FCFA</div>}
+    <button className="btn-primary generate-btn" type="submit" disabled={!active||credits<(quote?.credits||0)}><Sparkles size={17}/> Créer maintenant</button><small className="form-disclaimer">Les fournisseurs et modèles affichés comme « en test » ne déclenchent aucune génération. Le débit sera confirmé côté serveur avant l’exécution.</small>
+  </form><aside className="studio-aside"><div className="aside-preview"><div className="preview-empty"><Sparkles size={38}/><b>Votre création apparaîtra ici</b><span>Les résultats terminés seront ajoutés à votre bibliothèque.</span></div></div><div className="tip-card"><Zap size={18}/><b>Recommandation WINNER</b><p>Le mode automatique recommandera le meilleur modèle selon la qualité, le coût et la disponibilité, lorsque les intégrations seront validées.</p></div><div className="tip-card"><ShieldCheck size={18}/><b>Transparence des crédits</b><p>Le prix est affiché avant le lancement. Aucun crédit ne sera consommé si la génération échoue.</p></div></aside></div>;
 }
 export default App;
