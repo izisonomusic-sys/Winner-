@@ -21,31 +21,37 @@ Deno.serve(async(req:Request)=>{
  const body=await req.json().catch(()=>null),jobId=String(body?.job_id||"");
  if(!jobId)return reply({error:"JOB_ID_REQUIRED"},400);
  const admin=createClient(url,service);
- const {data:job}=await admin.from("generation_jobs").select("id,user_id,model_id,status,parameters").eq("id",jobId).eq("user_id",user.id).maybeSingle();
+ const {data:job}=await admin.from("generation_jobs").select("id,user_id,model_id,status,parameters,error_code,error_message").eq("id",jobId).eq("user_id",user.id).maybeSingle();
  if(!job)return reply({error:"JOB_NOT_FOUND"},404);
  if(["succeeded","refunded"].includes(job.status)){
   const {data:assets}=await admin.from("generation_assets").select("id,asset_type,bucket_id,object_path,mime_type,created_at").eq("generation_job_id",jobId);
-  return reply({ok:true,status:job.status,assets:assets||[]});
+  return reply({ok:true,status:job.status,error_code:job.error_code,error_message:job.error_message,assets:assets||[]});
  }
  const {data:segments}=await admin.from("generation_segments").select("id,segment_index,status,error_code").eq("generation_job_id",jobId).order("segment_index");
  if(segments&&segments.length){
   const completed=segments.filter((s:any)=>s.status==="succeeded").length;
   const failed=segments.filter((s:any)=>s.status==="failed").length;
-  return reply({ok:true,status:job.status,segments_total:segments.length,segments_completed:completed,segments_failed:failed});
+  return reply({ok:true,status:job.status,error_code:job.error_code,error_message:job.error_message,segments_total:segments.length,segments_completed:completed,segments_failed:failed});
  }
  const {data:pj}=await admin.from("provider_jobs").select("id,external_job_id,provider_id,status,request_metadata").eq("generation_job_id",jobId).maybeSingle();
  if(!pj?.external_job_id)return reply({error:"PROVIDER_JOB_NOT_FOUND"},404);
  const {data:model}=await admin.from("ai_models").select("modality,provider_id").eq("id",job.model_id).single();
  const {data:provider}=await admin.from("ai_providers").select("code").eq("id",pj.provider_id).single();
- if(!["higgsfield","fal"].includes(provider?.code||""))return reply({error:"PROVIDER_ADAPTER_NOT_READY"},501);
- const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):Deno.env.get("FAL_KEY");if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
+ if(!["higgsfield","fal","eroq"].includes(provider?.code||""))return reply({error:"PROVIDER_ADAPTER_NOT_READY"},501);
+ const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="eroq"?Deno.env.get("EROQ_API_KEY"):Deno.env.get("FAL_KEY");if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
  let result:any={},state="processing";
  if(provider.code==="higgsfield"){
   const poll=await fetch("https://api.higgsfield.ai/requests/"+encodeURIComponent(pj.external_job_id)+"/status",{headers:{"Authorization":"Key "+apiKey}});
   result=await poll.json().catch(()=>({}));
   if(!poll.ok)return reply({error:"PROVIDER_STATUS_FAILED",provider_status:poll.status},502);
   state=String(result.status||result.state||"processing").toLowerCase();
- }else{
+ }else if(provider.code==="eroq"){
+  const statusUrl=String(pj.request_metadata?.status_url||("https://eroq.ai/v1/videos/generations/"+encodeURIComponent(pj.external_job_id)));
+  const poll=await fetch(statusUrl,{headers:{"Authorization":"Bearer "+apiKey}});
+  result=await poll.json().catch(()=>({}));
+  if(!poll.ok)return reply({error:"PROVIDER_STATUS_FAILED",provider_status:poll.status,details:result},502);
+  state=String(result.status||result.state||result.data?.status||"processing").toLowerCase();
+}else{
   const statusUrl=String(pj.request_metadata?.status_url||"");
   const responseUrl=String(pj.request_metadata?.response_url||"");
   if(!statusUrl||!responseUrl)return reply({error:"FAL_QUEUE_URLS_MISSING"},502);
