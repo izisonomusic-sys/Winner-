@@ -38,7 +38,7 @@ async function runFfmpeg(args){
 }
 async function failJob(jobId,segmentId,error){
  if(segmentId)await supabase.from("generation_segments").update({status:"failed",error_code:"SEGMENT_FAILED",error_message:String(error).slice(0,500),updated_at:new Date().toISOString()}).eq("id",segmentId);
- await supabase.from("generation_segments").update({status:"failed",error_code:"SEGMENT_FAILED",error_message:"Une séquence du projet a échoué.",updated_at:new Date().toISOString()}).eq("generation_job_id",jobId).eq("status","queued");
+ await supabase.from("generation_segments").update({status:"failed",error_code:"SEGMENT_FAILED",error_message:"Une séquence du projet a échoué.",updated_at:new Date().toISOString()}).eq("generation_job_id",jobId).in("status",["queued","processing"]);
  await supabase.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"VIDEO_SEGMENT_FAILED",p_error_message:String(error).slice(0,500)});
 }
 async function processOne(segment){
@@ -115,6 +115,7 @@ async function loop(){
  console.log("WINNER video segment worker started");
  while(true){
   try{
+   if(!apiKey){console.error("HIGGSFIELD_API_KEY missing; waiting for secret configuration");await sleep(30000);continue;}
    const {data:segments,error}=await supabase.from("generation_segments").select("*").eq("status","queued").order("created_at").limit(1);
    if(error)throw error;
    if(!segments?.length){await sleep(5000);continue;}
