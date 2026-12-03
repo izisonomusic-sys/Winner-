@@ -49,7 +49,13 @@ Deno.serve(async(req:Request)=>{
  const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:"https://queue.fal.run/"+path;
  const providerBody=provider.code==="higgsfield"
   ?{prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
-  :{input:model.modality==="music"?{prompt,tags:prompt,lyrics:String(parameters.lyrics||""),duration,...parameters}:{prompt,...parameters}};
+  :model.modality==="music"
+    ?(path.includes("ace-step")
+      ?{tags:String(parameters.tags||prompt),lyrics:String(parameters.lyrics||""),duration,...parameters}
+      :path.includes("minimax-music")
+        ?{prompt,lyrics_prompt:String(parameters.lyrics_prompt||parameters.lyrics||""),...parameters}
+        :{prompt,duration,...parameters})
+    :{prompt,...parameters};
  const apiResponse=await fetch(providerUrl,{
   method:"POST",headers:{"Authorization":"Key "+apiKey,"Content-Type":"application/json"},
   body:JSON.stringify(providerBody)
