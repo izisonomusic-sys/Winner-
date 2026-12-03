@@ -18,8 +18,8 @@ Deno.serve(async(req:Request)=>{
  if(modelError||!model)return reply({error:"MODEL_NOT_FOUND"},404);
  const provider=(model as any).ai_providers;
  if(model.status!=="active"||provider?.status!=="active")return reply({error:"MODEL_NOT_READY"},409);
- if(!["higgsfield","fal","elevenlabs","deepgram"].includes(provider.code))return reply({error:"PROVIDER_ADAPTER_NOT_READY",provider:provider.name},501);
- const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="elevenlabs"?Deno.env.get("ELEVENLABS_API_KEY"):provider.code==="deepgram"?Deno.env.get("DEEPGRAM_API_KEY"):Deno.env.get("FAL_KEY");
+ if(!["higgsfield","fal","elevenlabs","deepgram","eroq"].includes(provider.code))return reply({error:"PROVIDER_ADAPTER_NOT_READY",provider:provider.name},501);
+ const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="elevenlabs"?Deno.env.get("ELEVENLABS_API_KEY"):provider.code==="deepgram"?Deno.env.get("DEEPGRAM_API_KEY"):provider.code==="eroq"?Deno.env.get("EROQ_API_KEY"):Deno.env.get("FAL_KEY");
  if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
  const path=String(model.api_provider_model||"");
  if(!path||path.startsWith("/")||path.includes(".."))return reply({error:"MODEL_API_PATH_NOT_CONFIGURED",model:model.name},409);
@@ -127,7 +127,7 @@ Deno.serve(async(req:Request)=>{
   return reply({ok:true,job_id:jobId,status:"processing",segments_count:segmentsCount,credits:reservation.credits,balance:reservation.balance,
    message:"Projet vidéo découpé en "+segmentsCount+" séquences. Le worker va les générer puis assembler le fichier final."});
  }
- const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:"https://queue.fal.run/"+path;
+ const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:provider.code==="eroq"?"https://eroq.ai/v1/videos/generations":"https://queue.fal.run/"+path;
  let providerBody:any;
  if(provider.code==="higgsfield"&&model.code==="genjutsu_motion_transfer"){
   if(!parameters.video_url||!Array.isArray(parameters.image_urls)||!parameters.image_urls.length){
@@ -164,24 +164,31 @@ Deno.serve(async(req:Request)=>{
       ?{prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
       :{prompt,...parameters};
  }
+ if(provider.code==="eroq")providerBody={model:path,prompt,seconds:duration,resolution,aspect:String(body.aspect_ratio||"9:16"),...parameters};
  const apiResponse=await fetch(providerUrl,{
-  method:"POST",headers:{"Authorization":"Key "+apiKey,"Content-Type":"application/json"},
+  method:"POST",headers:{"Authorization":(provider.code==="eroq"?"Bearer ":"Key ")+apiKey,"Content-Type":"application/json"},
   body:JSON.stringify(providerBody)
  });
  const providerData=await apiResponse.json().catch(()=>({}));
  if(!apiResponse.ok){
-  await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"PROVIDER_SUBMIT_FAILED",p_error_message:String(providerData?.message||apiResponse.statusText).slice(0,400)});
-  await admin.from("generation_jobs").update({error_code:"PROVIDER_SUBMIT_FAILED",error_message:"Le fournisseur n’a pas accepté la demande."}).eq("id",jobId);
-  return reply({error:"PROVIDER_SUBMIT_FAILED",message:providerData?.message||"Provider rejected request."},502);
+  const providerDetail=String(providerData?.message||providerData?.error||providerData?.detail||apiResponse.statusText);
+  const providerBalanceLow=/insufficient|not enough|low balance|balance too low|credits? exhausted|no credits|funds required|payment required/i.test(providerDetail);
+  const failureCode=providerBalanceLow?"PROVIDER_INSUFFICIENT_BALANCE":"PROVIDER_SUBMIT_FAILED";
+  const userMessage=providerBalanceLow
+   ?"Le solde API de ce fournisseur est insuffisant. Aucun crédit utilisateur ne sera consommé ; réessayez plus tard."
+   :providerDetail.slice(0,250)||"Le fournisseur n’a pas accepté la demande.";
+  await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:failureCode,p_error_message:userMessage});
+  await admin.from("generation_jobs").update({error_code:failureCode,error_message:userMessage}).eq("id",jobId);
+  return providerBalanceLow?reply({error:failureCode,message:userMessage,refunded:true,status:"refunded"},200):reply({error:failureCode,message:userMessage},502);
  }
- const requestId=String(providerData.request_id||providerData.id||providerData.job_id||providerData.request?.id||"");
+ const requestId=String(providerData.request_id||providerData.id||providerData.job_id||providerData.request?.id||providerData.data?.id||"");
  if(!requestId){
   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"PROVIDER_REQUEST_ID_MISSING",p_error_message:"Réponse du fournisseur sans identifiant de tâche."});
   return reply({error:"PROVIDER_REQUEST_ID_MISSING"},502);
  }
  const {error:providerJobError}=await admin.from("provider_jobs").insert({
   generation_job_id:jobId,provider_id:model.provider_id,external_job_id:requestId,status:"submitted",
-  request_metadata:{model_path:path,modality:model.modality,duration,resolution,status_url:providerData.status_url||null,response_url:providerData.response_url||null},
+  request_metadata:{model_path:path,modality:model.modality,duration,resolution,status_url:provider.code==="eroq"?"https://eroq.ai/v1/videos/generations/"+encodeURIComponent(requestId):(providerData.status_url||null),response_url:providerData.response_url||null},
   response_metadata:providerData
  });
  if(providerJobError){
