@@ -5,7 +5,7 @@ import { supabase } from './lib/supabase';
 import {
   ArrowRight, ArrowLeft, AudioLines, Check, ChevronDown, Clapperboard, Download, Film,
   Image as ImageIcon, Library, LogOut, Menu, Music2, Plus, Settings,
-  ShieldCheck, Sparkles, UserRound, Wallet, X, Zap
+  ShieldCheck, Sparkles, Upload, UserRound, Wallet, X, Zap
 } from 'lucide-react';
 
 type Page = 'home'|'ad'|'video'|'image'|'music'|'voice'|'library'|'wallet'|'plans'|'subscription-checkout'|'profile'|'settings'|'legal';
