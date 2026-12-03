@@ -257,3 +257,14 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 .media-upload-cta input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .media-picker-grid video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px;background:#080a15}
 .model-availability-note{margin:-2px 0 12px;padding:10px 12px;border-radius:9px;background:#211d33;border:1px solid #4c426c;color:#d8c9ff;font-size:11px;line-height:1.55}
+
+/* Media library upload and picker improvements */
+.library-toolbar-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.library-upload-button{background:#fff!important;color:#111426!important;border:1px solid #fff!important;box-shadow:0 8px 24px #0003}
+.media-upload-cta{position:relative;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:116px;margin:18px 0;padding:22px;border:1px solid #fff!important;border-radius:15px;background:#fff!important;color:#111426!important;text-align:center;cursor:pointer;font-weight:800!important}
+.media-upload-cta svg{color:#111426!important;width:24px;height:24px}
+.media-upload-cta span{font-size:15px!important;color:#111426!important;font-weight:850!important}
+.media-upload-cta small{font-size:11px!important;color:#55596a!important;font-weight:500!important}
+.media-upload-cta input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.model-availability-note{padding:10px 12px;border-radius:10px;background:#211d35;border:1px solid #6f55a455;color:#d5c9ff;font-size:11px;line-height:1.5}
+@media(max-width:720px){.library-toolbar-actions{width:100%}.library-toolbar-actions button{flex:1}.media-upload-cta{min-height:104px}}
