@@ -26,7 +26,7 @@ Deno.serve(async(req:Request)=>{
  const duration=Number(body.duration_seconds||1),resolution=String(body.resolution||"any");
  const parameters=body.parameters&&typeof body.parameters==="object"?body.parameters:{};
  const maxClip=Number(model.capabilities?.max_duration_seconds||30);
- if(model.modality==="video"&&duration>maxClip)return reply({error:"VIDEO_SEGMENT_WORKER_REQUIRED",max_clip_seconds:maxClip,message:"Ce modèle génère des clips de "+maxClip+" secondes maximum. L’assemblage automatique des vidéos longues doit être activé avant de lancer cette durée. Aucun crédit n’a été réservé."},409);
+ const requiresSegmentation=model.modality==="video"&&duration>maxClip;
  if(model.capabilities?.requires_video_reference&&!parameters.video_url)return reply({error:"VIDEO_REFERENCE_REQUIRED",message:"Ce modèle nécessite une vidéo de référence."},400);
  const {data:reservation,error:reserveError}=await userClient.rpc("reserve_generation_credits",{
   p_model_id:modelId,p_duration_seconds:duration,p_resolution:resolution,p_prompt:prompt,
@@ -37,6 +37,15 @@ Deno.serve(async(req:Request)=>{
  if(!reservation?.ok)return reply(reservation,402);
  if(reservation.duplicate)return reply(reservation);
  const jobId=String(reservation.job_id);
+ if(requiresSegmentation){
+  const {data:segmentsCount,error:segmentError}=await admin.rpc("plan_video_segments",{p_job_id:jobId,p_max_clip_seconds:maxClip});
+  if(segmentError){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"SEGMENT_PLANNING_FAILED",p_error_message:segmentError.message});
+   return reply({error:"SEGMENT_PLANNING_FAILED",message:segmentError.message},500);
+  }
+  return reply({ok:true,job_id:jobId,status:"processing",segments_count:segmentsCount,credits:reservation.credits,balance:reservation.balance,
+   message:"Projet vidéo découpé en "+segmentsCount+" séquences. Le worker va les générer puis assembler le fichier final."});
+ }
  const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:"https://queue.fal.run/"+path;
  const providerBody=provider.code==="higgsfield"
   ?{prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
