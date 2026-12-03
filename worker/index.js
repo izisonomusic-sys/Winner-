@@ -67,7 +67,7 @@ async function processOne(segment){
  if(!requestId){
   const submit=await fetch("https://api.higgsfield.ai/"+modelPath,{
    method:"POST",headers:{Authorization:"Key "+apiKey,"Content-Type":"application/json"},
-   body:JSON.stringify({prompt:segment.prompt,duration:segment.duration_seconds,resolution,aspect_ratio:aspect,generate_audio:true})
+   body:JSON.stringify({prompt:segment.prompt,duration:segment.duration_seconds,resolution,aspect_ratio:aspect,generate_audio:true,...(Array.isArray(job.parameters?.image_urls)&&job.parameters.image_urls.length?{image_urls:job.parameters.image_urls}:{}),...(Array.isArray(job.parameters?.video_urls)&&job.parameters.video_urls.length?{video_urls:job.parameters.video_urls}:{})})
   });
   const accepted=await submit.json().catch(()=>({}));
   if(!submit.ok)throw new Error("Higgsfield rejected segment: "+String(accepted.message||submit.statusText));
