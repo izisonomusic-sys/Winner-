@@ -10,6 +10,8 @@ const apiKey=process.env.HIGGSFIELD_API_KEY;
 if(!supabaseUrl||!serviceKey) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
 const supabase=createClient(supabaseUrl,serviceKey,{auth:{persistSession:false}});
 const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+let shuttingDown=false;
+for(const signal of ["SIGTERM","SIGINT"])process.on(signal,()=>{console.log(signal+" received; finishing the current video segment before shutdown");shuttingDown=true;});
 
 function findVideoUrl(value){
  if(!value||typeof value!=="object")return null;
@@ -17,9 +19,10 @@ function findVideoUrl(value){
  for(const v of Object.values(value)){if(v&&typeof v==="object"){const found=findVideoUrl(v);if(found)return found;}}
  return null;
 }
-async function waitForHiggsfield(request){
+async function waitForHiggsfield(request,segmentId=null){
  const statusUrl=request.status_url||("https://api.higgsfield.ai/requests/"+encodeURIComponent(request.request_id)+"/status");
  for(let i=0;i<90;i++){
+  if(segmentId)await supabase.from("generation_segments").update({updated_at:new Date().toISOString()}).eq("id",segmentId);
   const r=await fetch(statusUrl,{headers:{Authorization:"Key "+apiKey}});
   const data=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error("Higgsfield status "+r.status);
@@ -59,16 +62,21 @@ async function processOne(segment){
  if(!modelPath)throw new Error("Provider API path is not configured for "+model.code);
  const resolution=String(job.parameters?.resolution||"480p");
  const aspect=String(job.parameters?.aspect_ratio||"9:16");
- const submit=await fetch("https://api.higgsfield.ai/"+modelPath,{
-  method:"POST",headers:{Authorization:"Key "+apiKey,"Content-Type":"application/json"},
-  body:JSON.stringify({prompt:segment.prompt,duration:segment.duration_seconds,resolution,aspect_ratio:aspect,generate_audio:true})
- });
- const accepted=await submit.json().catch(()=>({}));
- if(!submit.ok)throw new Error("Higgsfield rejected segment: "+String(accepted.message||submit.statusText));
- const requestId=String(accepted.request_id||accepted.id||accepted.job_id||"");
- if(!requestId)throw new Error("Higgsfield response has no request_id");
- await supabase.from("generation_segments").update({external_job_id:requestId,updated_at:new Date().toISOString()}).eq("id",segment.id);
- const result=await waitForHiggsfield({request_id:requestId,status_url:accepted.status_url});
+ let requestId=String(segment.external_job_id||"");
+ let statusUrl=null;
+ if(!requestId){
+  const submit=await fetch("https://api.higgsfield.ai/"+modelPath,{
+   method:"POST",headers:{Authorization:"Key "+apiKey,"Content-Type":"application/json"},
+   body:JSON.stringify({prompt:segment.prompt,duration:segment.duration_seconds,resolution,aspect_ratio:aspect,generate_audio:true})
+  });
+  const accepted=await submit.json().catch(()=>({}));
+  if(!submit.ok)throw new Error("Higgsfield rejected segment: "+String(accepted.message||submit.statusText));
+  requestId=String(accepted.request_id||accepted.id||accepted.job_id||"");
+  if(!requestId)throw new Error("Higgsfield response has no request_id");
+  statusUrl=accepted.status_url||null;
+  await supabase.from("generation_segments").update({external_job_id:requestId,updated_at:new Date().toISOString()}).eq("id",segment.id);
+ }
+ const result=await waitForHiggsfield({request_id:requestId,status_url:statusUrl},segment.id);
  const videoUrl=findVideoUrl(result.video||result.output||result.result||result);
  if(!videoUrl)throw new Error("Higgsfield completed but returned no video URL");
  const download=await fetch(videoUrl);
@@ -119,17 +127,19 @@ async function finalizeIfReady(jobId){
 }
 async function loop(){
  console.log("WINNER video segment worker started");
- while(true){
+ while(!shuttingDown){
   try{
    if(!apiKey){console.error("HIGGSFIELD_API_KEY missing; waiting for secret configuration");await sleep(30000);continue;}
-   const {data:segments,error}=await supabase.from("generation_segments").select("*").eq("status","queued").order("created_at").limit(1);
+   const staleBefore=new Date(Date.now()-15*60*1000).toISOString();
+   const {data:segments,error}=await supabase.from("generation_segments").select("*").or("status.eq.queued,and(status.eq.processing,updated_at.lt."+staleBefore+")").order("created_at").limit(1);
    if(error)throw error;
    if(!segments?.length){await sleep(5000);continue;}
    const segment=segments[0];
-   const {data:claimed}=await supabase.from("generation_segments").update({status:"processing",updated_at:new Date().toISOString()}).eq("id",segment.id).eq("status","queued").select("*").maybeSingle();
+   const {data:claimed}=await supabase.from("generation_segments").update({status:"processing",updated_at:new Date().toISOString()}).eq("id",segment.id).eq("status",segment.status).select("*").maybeSingle();
    if(!claimed)continue;
    try{await processOne(claimed);}catch(error){console.error("Segment failed",claimed.id,error);await failJob(claimed.generation_job_id,claimed.id,error);}
   }catch(error){console.error("Worker loop error",error);await sleep(10000);}
  }
+ console.log("WINNER video segment worker stopped cleanly");
 }
 loop().catch(error=>{console.error(error);process.exit(1);});
