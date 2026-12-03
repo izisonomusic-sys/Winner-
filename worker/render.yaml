@@ -8,6 +8,7 @@ services:
     dockerfilePath: Dockerfile
     dockerContext: .
     autoDeploy: true
+    maxShutdownDelaySeconds: 300
     envVars:
       - key: SUPABASE_URL
         value: https://tppszuwflagnsnbrhbnn.supabase.co
