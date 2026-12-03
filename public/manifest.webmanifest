@@ -29,5 +29,34 @@
       "purpose": "any maskable"
     }
   ],
-  "prefer_related_applications": false
+  "prefer_related_applications": false,
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait-primary",
+  "shortcuts": [
+    {
+      "name": "Créer une vidéo",
+      "short_name": "Vidéo",
+      "url": "/?studio=video",
+      "icons": [
+        {
+          "src": "/winner-192.svg",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Acheter des crédits",
+      "short_name": "Crédits",
+      "url": "/?page=wallet",
+      "icons": [
+        {
+          "src": "/winner-192.svg",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
 }
