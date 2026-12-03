@@ -129,7 +129,13 @@ Deno.serve(async(req:Request)=>{
  }
  const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:"https://queue.fal.run/"+path;
  let providerBody:any;
- if(provider.code==="higgsfield"&&model.code==="genjutsu_restyle"){
+ if(provider.code==="higgsfield"&&model.code==="genjutsu_motion_transfer"){
+  if(!parameters.video_url||!Array.isArray(parameters.image_urls)||!parameters.image_urls.length){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"GENJUTSU_REFERENCES_REQUIRED",p_error_message:"La vidéo source et au moins une image de personnage sont requises."});
+   return reply({error:"GENJUTSU_REFERENCES_REQUIRED",message:"Ajoutez la vidéo de référence et la photo du personnage."},400);
+  }
+  providerBody={prompt,video_url:String(parameters.video_url),image_urls:parameters.image_urls,resolution};
+ }else if(provider.code==="higgsfield"&&model.code==="genjutsu_restyle"){
   let presetId=String(parameters.preset_id||"");
   if(!presetId){
    const presetsResponse=await fetch("https://api.higgsfield.ai/models/higgsfield/genjutsu/restyle/v1.0/presets",{headers:{"Authorization":"Key "+apiKey}});
@@ -142,7 +148,7 @@ Deno.serve(async(req:Request)=>{
    await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"GENJUTSU_PRESET_NOT_FOUND",p_error_message:"Aucun preset Genjutsu disponible."});
    return reply({error:"GENJUTSU_PRESET_NOT_FOUND",message:"Impossible de récupérer les styles Genjutsu pour le moment."},502);
   }
-  providerBody={video_url:String(parameters.video_url),preset_id:presetId,resolution};
+  providerBody={video_url:String(parameters.video_url),preset_id:presetId,image_urls:Array.isArray(parameters.image_urls)?parameters.image_urls:[],prompt,resolution};
  }else{
   providerBody=provider.code==="higgsfield"
   ?{prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
