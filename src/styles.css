@@ -75,3 +75,11 @@
 .library-preview img,.library-preview video{width:100%;height:150px;object-fit:cover;background:#080a15}
 .library-audio{display:grid;justify-items:center;gap:10px}
 .library-audio audio{width:min(230px,90%);height:34px}
+
+
+/* Low-credit purchase path */
+.low-credit-panel{margin:14px 0;padding:15px;border:1px solid #8c6b36;border-radius:12px;background:#241d14;color:#f4e3c5}
+.low-credit-panel b{display:block;font-size:14px}
+.low-credit-panel p{margin:7px 0 12px;font-size:12px;line-height:1.55;color:#e2d0ad}
+.low-credit-panel>div{display:flex;flex-wrap:wrap;gap:8px}
+.low-credit-panel button{font-size:11px;padding:10px 13px}
