@@ -18,8 +18,8 @@ Deno.serve(async(req:Request)=>{
  if(modelError||!model)return reply({error:"MODEL_NOT_FOUND"},404);
  const provider=(model as any).ai_providers;
  if(model.status!=="active"||provider?.status!=="active")return reply({error:"MODEL_NOT_READY"},409);
- if(!["higgsfield","fal","elevenlabs"].includes(provider.code))return reply({error:"PROVIDER_ADAPTER_NOT_READY",provider:provider.name},501);
- const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="elevenlabs"?Deno.env.get("ELEVENLABS_API_KEY"):Deno.env.get("FAL_KEY");
+ if(!["higgsfield","fal","elevenlabs","deepgram"].includes(provider.code))return reply({error:"PROVIDER_ADAPTER_NOT_READY",provider:provider.name},501);
+ const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="elevenlabs"?Deno.env.get("ELEVENLABS_API_KEY"):provider.code==="deepgram"?Deno.env.get("DEEPGRAM_API_KEY"):Deno.env.get("FAL_KEY");
  if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
  const path=String(model.api_provider_model||"");
  if(!path||path.startsWith("/")||path.includes(".."))return reply({error:"MODEL_API_PATH_NOT_CONFIGURED",model:model.name},409);
@@ -37,6 +37,47 @@ Deno.serve(async(req:Request)=>{
  if(!reservation?.ok)return reply(reservation,402);
  if(reservation.duplicate)return reply(reservation);
  const jobId=String(reservation.job_id);
+ if(provider.code==="deepgram"){
+  const deepgramKey=Deno.env.get("DEEPGRAM_API_KEY");
+  if(!deepgramKey){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"DEEPGRAM_API_KEY_MISSING",p_error_message:"Clé Deepgram manquante."});
+   return reply({error:"DEEPGRAM_API_KEY_MISSING"},503);
+  }
+  if(model.modality!=="audio"||prompt.length>1000){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"DEEPGRAM_INPUT_INVALID",p_error_message:"Le modèle vocal accepte jusqu’à 1 000 caractères."});
+   return reply({error:"DEEPGRAM_INPUT_INVALID",message:"Le modèle vocal accepte jusqu’à 1 000 caractères."},400);
+  }
+  const voice=path||"aura-2-agathe-fr";
+  const voiceResponse=await fetch("https://api.deepgram.com/v1/speak?model="+encodeURIComponent(voice)+"&encoding=mp3",{
+   method:"POST",headers:{"Authorization":"Token "+deepgramKey,"Content-Type":"application/json"},
+   body:JSON.stringify({text:prompt})
+  });
+  if(!voiceResponse.ok){
+   const detail=await voiceResponse.text().catch(()=>"");
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"DEEPGRAM_GENERATION_FAILED",p_error_message:detail.slice(0,450)||voiceResponse.statusText});
+   return reply({error:"DEEPGRAM_GENERATION_FAILED",message:detail.slice(0,250)||"Deepgram a refusé la synthèse vocale."},502);
+  }
+  const audioBytes=new Uint8Array(await voiceResponse.arrayBuffer());
+  if(!audioBytes.byteLength){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"DEEPGRAM_EMPTY_AUDIO",p_error_message:"Deepgram a retourné un fichier audio vide."});
+   return reply({error:"DEEPGRAM_EMPTY_AUDIO"},502);
+  }
+  const contentType=voiceResponse.headers.get("content-type")||"audio/mpeg";
+  const objectPath=user.id+"/"+jobId+"/result.mp3";
+  const {error:uploadError}=await admin.storage.from("winner-creations").upload(objectPath,audioBytes,{contentType,upsert:true});
+  if(uploadError){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"STORAGE_UPLOAD_FAILED",p_error_message:uploadError.message});
+   return reply({error:"STORAGE_UPLOAD_FAILED",message:uploadError.message},500);
+  }
+  const {error:assetError}=await admin.from("generation_assets").upsert({generation_job_id:jobId,user_id:user.id,asset_type:"audio",bucket_id:"winner-creations",object_path:objectPath,mime_type:contentType,size_bytes:audioBytes.byteLength},{onConflict:"generation_job_id,asset_type"});
+  if(assetError){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"ASSET_RECORD_FAILED",p_error_message:assetError.message});
+   return reply({error:"ASSET_RECORD_FAILED",message:assetError.message},500);
+  }
+  const {error:settleError}=await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:true});
+  if(settleError)return reply({error:"CREDIT_SETTLEMENT_FAILED",message:settleError.message},500);
+  return reply({ok:true,job_id:jobId,status:"succeeded",credits:reservation.credits,balance:reservation.balance});
+ }
  if(provider.code==="elevenlabs"){
   const musicKey=Deno.env.get("ELEVENLABS_API_KEY");
   if(!musicKey){
