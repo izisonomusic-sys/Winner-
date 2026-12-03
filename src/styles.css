@@ -242,3 +242,9 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 .influencer-gallery-grid article>div{display:grid;gap:4px;padding:9px}
 .influencer-gallery-grid b{font-size:11px;overflow-wrap:anywhere}
 .influencer-gallery-grid small{font-size:9px;color:var(--muted)}
+
+/* WINNER influencer picker and extended video creation */
+.media-picker-tabs>button{white-space:nowrap}
+.media-picker-grid button:focus-visible,.media-picker-tabs>button:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
+.upload-zone input[type=file]{cursor:pointer}
+@media(max-width:620px){.media-picker-tabs{display:grid;grid-template-columns:1fr 1fr}.media-picker-tabs .media-upload-button{grid-column:1/-1}}
