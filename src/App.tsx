@@ -321,8 +321,8 @@ function Studio({kind,title,credits,providers,models,planCode,planFeatures,setNo
   useEffect(()=>{if(!selectedModel||!supabase){setQuote(null);return;}let alive=true;setQuoteBusy(true);setQuoteError('');supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:(modality==='video'||modality==='music')?duration:1,p_resolution:resolution}).then(({data,error})=>{if(!alive)return;const row=Array.isArray(data)?data[0]:data;if(error||!row){setQuote(null);setQuoteError('Tarif non configuré pour ce modèle.');}else setQuote({price_minor:Number(row.price_minor),credits:Number(row.credits)});setQuoteBusy(false);});return()=>{alive=false;};},[selectedModel,duration,resolution,modality]);
   const availableModels=eligible.filter(m=>m.provider_id===providerId);
   const planVideoLimit=Number(planFeatures.max_video_duration_seconds||30);
-  const canSegmentLongVideo=modality==='video'&&selectedProvider?.code==='higgsfield'&&selectedModel?.code==='kling_4_0'&&!selectedModel?.capabilities?.requires_video_reference&&!file&&!videoReferenceUrl&&!characterImageUrl&&!selectedInfluencer;
-  const maxDuration=canSegmentLongVideo?Math.min(planVideoLimit,300):Math.min(planVideoLimit,Number(selectedModel?.capabilities?.max_duration_seconds||300));
+  const canSegmentLongVideo=modality==='video'&&selectedProvider?.code==='higgsfield'&&selectedModel?.code==='seedance_25'&&!selectedModel?.capabilities?.requires_video_reference&&!file&&!videoReferenceUrl&&!characterImageUrl&&!selectedInfluencer;
+  const maxDuration=canSegmentLongVideo?Math.min(planVideoLimit,120):Math.min(planVideoLimit,Number(selectedModel?.capabilities?.max_duration_seconds||300));
   const maxResolution=String(planFeatures.max_video_resolution||'480p');
   const supportedResolutions=Array.isArray(selectedModel?.capabilities?.resolutions)?selectedModel.capabilities.resolutions as string[]:['480p','720p','1080p'];
   const active=!!selectedModel&&modelAllowed(selectedModel)&&selectedModel.status==='active'&&selectedProvider?.status==='active'&&!!quote;
