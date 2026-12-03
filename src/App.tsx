@@ -79,6 +79,8 @@ function App(){
     return()=>{active=false;};
   },[session]);
 
+  useEffect(()=>{if(!session||!supabase||!['wallet','plans','video','ad','image','music'].includes(page))return;let active=true;supabase.from('credit_wallets').select('balance').eq('user_id',session.user.id).maybeSingle().then(({data})=>{if(active)setCredits(Number(data?.balance||0));});return()=>{active=false;};},[page,session]);
+
   useEffect(()=>{if(page!=='library'||!session||!supabase)return;let active=true;setLibraryBusy(true);(async()=>{const {data,error}=await supabase!.from('generation_assets').select('id,generation_job_id,asset_type,object_path,mime_type,size_bytes,duration_seconds,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(100);if(!active)return;if(error){setNotice('Impossible de charger la bibliothèque : '+error.message);setLibraryAssets([]);setLibraryBusy(false);return;}const rows=(data||[]) as LibraryAsset[];const signed=await Promise.all(rows.map(async item=>{const {data:link}=await supabase!.storage.from('winner-creations').createSignedUrl(item.object_path,3600,{download:true});return {...item,signedUrl:link?.signedUrl};}));if(active){setLibraryAssets(signed);setLibraryBusy(false);}})();return()=>{active=false;};},[page,session]);
 
   const openAuth=(mode:'signup'|'login')=>{setAuthMode(mode);setAuthOpen(true);setAuthError('');};
