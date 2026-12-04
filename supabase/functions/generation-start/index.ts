@@ -19,7 +19,7 @@ Deno.serve(async(req:Request)=>{
  const provider=(model as any).ai_providers;
  if(model.status!=="active"||provider?.status!=="active")return reply({error:"MODEL_NOT_READY"},409);
  if(!["higgsfield","fal","elevenlabs","deepgram","eroq","alexya"].includes(provider.code))return reply({error:"PROVIDER_ADAPTER_NOT_READY",provider:provider.name},501);
- const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="elevenlabs"?Deno.env.get("ELEVENLABS_API_KEY"):provider.code==="deepgram"?Deno.env.get("DEEPGRAM_API_KEY"):provider.code==="eroq"?Deno.env.get("EROQ_API_KEY"):provider.code==="alexya"?Deno.env.get("ALEXYA_API_KEY"):Deno.env.get("FAL_KEY");
+ const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="elevenlabs"?Deno.env.get("ELEVENLABS_API_KEY"):provider.code==="deepgram"?Deno.env.get("DEEPGRAM_API_KEY"):provider.code==="eroq"?Deno.env.get("EROQ_API_KEY"):provider.code==="alexya"?(Deno.env.get("ALEXYA_API_KEY")||Deno.env.get("ALIXYA_API_KEY")):Deno.env.get("FAL_KEY");
  if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
  const path=String(model.api_provider_model||"");
  if(!path||path.startsWith("/")||path.includes(".."))return reply({error:"MODEL_API_PATH_NOT_CONFIGURED",model:model.name},409);
