@@ -38,7 +38,7 @@ Deno.serve(async(req:Request)=>{
  const {data:model}=await admin.from("ai_models").select("modality,provider_id").eq("id",job.model_id).single();
  const {data:provider}=await admin.from("ai_providers").select("code").eq("id",pj.provider_id).single();
  if(!["higgsfield","fal","eroq","alexya"].includes(provider?.code||""))return reply({error:"PROVIDER_ADAPTER_NOT_READY"},501);
- const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="eroq"?Deno.env.get("EROQ_API_KEY"):provider.code==="alexya"?Deno.env.get("ALEXYA_API_KEY"):Deno.env.get("FAL_KEY");if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
+ const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="eroq"?Deno.env.get("EROQ_API_KEY"):provider.code==="alexya"?(Deno.env.get("ALEXYA_API_KEY")||Deno.env.get("ALIXYA_API_KEY")):Deno.env.get("FAL_KEY");if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
  let result:any={},state="processing";
  if(provider.code==="higgsfield"){
   const poll=await fetch("https://api.higgsfield.ai/requests/"+encodeURIComponent(pj.external_job_id)+"/status",{headers:{"Authorization":"Key "+apiKey}});
