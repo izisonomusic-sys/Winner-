@@ -184,6 +184,12 @@ function App(){
     setUserName(name);setNotice('Profil mis à jour.');
   };
 
+  const adminRoute = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/');
+  if (adminRoute) {
+    if (session && isAdmin) return <div className="admin-standalone"><header className="admin-standalone-header"><a className="brand" href="/"><span className="brand-mark">W</span><span>WINNER<span className="brand-dot">.</span></span></a><div><strong>Administration sécurisée</strong><button className="btn-outline" onClick={signOut}>Déconnexion</button></div></header><main className="admin-standalone-content"><AdminDashboard/></main></div>;
+    if (session && !isAdmin) return <div className="admin-login-shell"><section className="admin-login-card"><span className="brand-mark">W</span><h1>Accès administrateur refusé</h1><p>Ce compte n’a pas les autorisations nécessaires pour consulter l’administration WINNER.</p><button className="btn-primary" onClick={signOut}>Se déconnecter</button><a href="/">Retour à l’accueil</a></section></div>;
+    return <div className="admin-login-shell"><form className="admin-login-card" onSubmit={async e=>{e.preventDefault();setAuthError('');if(!supabase){setAuthError('Service de connexion indisponible.');return;}setAuthBusy(true);const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password});setAuthBusy(false);if(error)setAuthError('Adresse email ou mot de passe incorrect.');}}><a className="brand" href="/"><span className="brand-mark">W</span><span>WINNER<span className="brand-dot">.</span></span></a><span className="eyebrow">ESPACE PRIVÉ</span><h1>Connexion administrateur</h1><p>Connectez-vous avec votre compte autorisé pour consulter les performances de WINNER.</p><label>Adresse email<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Adresse email"/></label><label>Mot de passe<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mot de passe"/></label>{authError&&<p className="admin-login-error">{authError}</p>}<button className="btn-primary" type="submit" disabled={authBusy}>{authBusy?'Connexion…':'Accéder à l’administration'}</button><a href="/">Retour à l’accueil WINNER</a></form></div>;
+  }
   return <div className="app-shell">
     {!session ? <>
       <header className="public-header">
