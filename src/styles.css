@@ -363,3 +363,5 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 .admin-error{padding:12px;border-radius:10px;background:#48252d;color:#ffb4bc;font-size:12px}
 @media(max-width:1050px){.admin-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-charts-grid,.admin-two-panels{grid-template-columns:1fr}}
 @media(max-width:600px){.admin-dashboard{gap:13px}.admin-heading{align-items:flex-start}.admin-tools{width:100%;justify-content:space-between}.admin-kpi-grid{gap:8px}.admin-kpi-grid article{padding:11px}.admin-kpi-grid article>span{font-size:9px}.admin-kpi-grid article>strong{font-size:19px}.admin-calendar{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-panel{padding:12px}.admin-list-row{gap:6px;flex-wrap:wrap}.admin-list-row>div{flex-basis:55%}}
+
+.admin-provider-note{display:block;color:#f0d39a!important;margin-top:5px;line-height:1.5}
