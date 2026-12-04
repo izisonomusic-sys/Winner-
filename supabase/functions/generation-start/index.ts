@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -161,7 +161,21 @@ Deno.serve(async(req:Request)=>{
  const eroqEndpoint=model.modality==="image"?"/v1/images/generations":model.modality==="music"?"/v1/music/generations":"/v1/videos/generations";
  const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:provider.code==="eroq"?"https://eroq.ai"+eroqEndpoint:"https://queue.fal.run/"+path;
  let providerBody:any;
- if(provider.code==="higgsfield"&&model.code==="genjutsu_motion_transfer"){
+ if(provider.code==="higgsfield"&&model.code==="higgsfield_ai_influencer"){
+  const tier=String(parameters.tier||"normal");
+  if(!["normal","freak","total"].includes(tier)){
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"INFLUENCER_TIER_INVALID",p_error_message:"Style de personnage invalide."});
+   return reply({error:"INFLUENCER_TIER_INVALID"},400);
+  }
+  providerBody={tier,selection:parameters.selection&&typeof parameters.selection==="object"?parameters.selection:{gender:["female"]},brief:prompt};
+  if(typeof parameters.image_url==="string"&&parameters.image_url.startsWith("https://"))providerBody.image_url=parameters.image_url;
+  if(Array.isArray(parameters.item_image_urls))providerBody.item_image_urls=parameters.item_image_urls.slice(0,3);
+ }else if(provider.code==="higgsfield"&&model.code==="higgsfield_marketing_image"){
+  providerBody={prompt,quality:"low",resolution:"1k",aspect_ratio:String(body.aspect_ratio||"9:16"),enhance_prompt:false};
+  if(Array.isArray(parameters.image_urls)&&parameters.image_urls.length)providerBody.image_urls=parameters.image_urls.slice(0,16);
+ }else if(provider.code==="higgsfield"&&model.modality==="image"){
+  providerBody={prompt,batch_size:1,resolution:String(parameters.resolution||"720p"),aspect_ratio:String(body.aspect_ratio||"4:3"),enhance_prompt:true};
+ }else if(provider.code==="higgsfield"&&model.code==="genjutsu_motion_transfer"){
   if(!parameters.video_url||!Array.isArray(parameters.image_urls)||!parameters.image_urls.length){
    await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"GENJUTSU_REFERENCES_REQUIRED",p_error_message:"La vidéo source et au moins une image de personnage sont requises."});
    return reply({error:"GENJUTSU_REFERENCES_REQUIRED",message:"Ajoutez la vidéo de référence et la photo du personnage."},400);
