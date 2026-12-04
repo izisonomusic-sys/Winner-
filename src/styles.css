@@ -271,3 +271,20 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 
 
 @media(max-width:720px){.mobile-nav-backdrop{position:fixed;inset:0;z-index:11;border:0;padding:0;margin:0;background:rgba(3,5,14,.68);backdrop-filter:blur(2px);cursor:pointer}.sidebar{z-index:12}}
+
+/* WINNER mobile navigation and reference-upload fixes */
+@media(max-width:720px){
+.sidebar{height:100vh;height:100dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding-bottom:max(22px,env(safe-area-inset-bottom));}
+.sidebar .side-nav{flex:0 0 auto;}
+.sidebar .sidebar-bottom{margin-top:18px;padding-bottom:8px;}
+.reference-grid .upload-zone{display:flex!important;flex-direction:column;align-items:stretch;justify-content:center;gap:10px;min-width:0;padding:16px;text-align:center;}
+.reference-grid .upload-zone>svg{align-self:center;flex:0 0 auto;}
+.reference-grid .upload-zone>b,.reference-grid .upload-zone>span{width:100%;min-width:0;overflow-wrap:anywhere;}
+.reference-grid .upload-zone .btn-outline{width:100%;white-space:normal;line-height:1.4;}
+.alixya-options{display:grid;gap:12px;margin:4px 0 16px;}
+.alixya-reference{display:flex!important;flex-direction:column;align-items:stretch;gap:10px;min-width:0;}
+.alixya-reference>svg{align-self:center;}
+.alixya-reference>b,.alixya-reference>span{overflow-wrap:anywhere;}
+}
+.sidebar{overflow-y:auto;overscroll-behavior:contain;}
+.sidebar-bottom{padding-bottom:8px;}
