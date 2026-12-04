@@ -37,14 +37,20 @@ Deno.serve(async(req:Request)=>{
  if(!pj?.external_job_id)return reply({error:"PROVIDER_JOB_NOT_FOUND"},404);
  const {data:model}=await admin.from("ai_models").select("modality,provider_id").eq("id",job.model_id).single();
  const {data:provider}=await admin.from("ai_providers").select("code").eq("id",pj.provider_id).single();
- if(!["higgsfield","fal","eroq"].includes(provider?.code||""))return reply({error:"PROVIDER_ADAPTER_NOT_READY"},501);
- const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="eroq"?Deno.env.get("EROQ_API_KEY"):Deno.env.get("FAL_KEY");if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
+ if(!["higgsfield","fal","eroq","alexya"].includes(provider?.code||""))return reply({error:"PROVIDER_ADAPTER_NOT_READY"},501);
+ const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="eroq"?Deno.env.get("EROQ_API_KEY"):provider.code==="alexya"?Deno.env.get("ALEXYA_API_KEY"):Deno.env.get("FAL_KEY");if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
  let result:any={},state="processing";
  if(provider.code==="higgsfield"){
   const poll=await fetch("https://api.higgsfield.ai/requests/"+encodeURIComponent(pj.external_job_id)+"/status",{headers:{"Authorization":"Key "+apiKey}});
   result=await poll.json().catch(()=>({}));
   if(!poll.ok)return reply({error:"PROVIDER_STATUS_FAILED",provider_status:poll.status},502);
   state=String(result.status||result.state||"processing").toLowerCase();
+ }else if(provider.code==="alexya"){
+   const statusUrl=String(pj.request_metadata?.status_url||("https://alexya.ai/api/v1/generations/"+encodeURIComponent(pj.external_job_id)));
+   const poll=await fetch(statusUrl,{headers:{"Authorization":"Bearer "+apiKey}});
+   result=await poll.json().catch(()=>({}));
+   if(!poll.ok)return reply({error:"PROVIDER_STATUS_FAILED",provider_status:poll.status,details:result},502);
+   state=String(result.status||"processing").toLowerCase();
  }else if(provider.code==="eroq"){
   const statusUrl=String(pj.request_metadata?.status_url||("https://eroq.ai/v1/"+(model?.modality==="image"?"images/generations/":model?.modality==="music"?"music/generations/":"videos/generations/")+encodeURIComponent(pj.external_job_id)));
   const poll=await fetch(statusUrl,{headers:{"Authorization":"Bearer "+apiKey}});
