@@ -365,3 +365,19 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 @media(max-width:600px){.admin-dashboard{gap:13px}.admin-heading{align-items:flex-start}.admin-tools{width:100%;justify-content:space-between}.admin-kpi-grid{gap:8px}.admin-kpi-grid article{padding:11px}.admin-kpi-grid article>span{font-size:9px}.admin-kpi-grid article>strong{font-size:19px}.admin-calendar{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-panel{padding:12px}.admin-list-row{gap:6px;flex-wrap:wrap}.admin-list-row>div{flex-basis:55%}}
 
 .admin-provider-note{display:block;color:#f0d39a!important;margin-top:5px;line-height:1.5}
+
+
+/* Administration isolée de l'espace créateur */
+.admin-standalone{min-height:100vh;background:var(--bg,#080b14);color:var(--text,#f7f8fc)}
+.admin-standalone-header{height:76px;padding:0 4vw;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.1)}
+.admin-standalone-header>div{display:flex;align-items:center;gap:18px}
+.admin-standalone-content{max-width:1600px;margin:0 auto;padding:28px 4vw 60px}
+.admin-login-shell{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0%,rgba(105,75,255,.2),transparent 45%),#080b14;color:#f7f8fc}
+.admin-login-card{width:min(100%,440px);display:flex;flex-direction:column;gap:16px;padding:34px;border:1px solid rgba(255,255,255,.12);border-radius:22px;background:#111624;box-shadow:0 24px 80px rgba(0,0,0,.35)}
+.admin-login-card h1{font-size:28px;margin:4px 0}
+.admin-login-card p{color:#aeb7ca;line-height:1.6;margin:0}
+.admin-login-card label{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.admin-login-card input{width:100%;padding:13px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#0a0f1b;color:#fff}
+.admin-login-card>a:last-child{text-align:center;color:#aeb7ca;text-decoration:none;margin-top:4px}
+.admin-login-error{color:#ff9b9b!important;font-size:13px}
+@media(max-width:600px){.admin-standalone-header{padding:0 16px}.admin-standalone-header>div strong{display:none}.admin-standalone-content{padding:16px}.admin-login-card{padding:24px}}
