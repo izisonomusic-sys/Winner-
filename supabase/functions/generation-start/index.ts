@@ -18,8 +18,8 @@ Deno.serve(async(req:Request)=>{
  if(modelError||!model)return reply({error:"MODEL_NOT_FOUND"},404);
  const provider=(model as any).ai_providers;
  if(model.status!=="active"||provider?.status!=="active")return reply({error:"MODEL_NOT_READY"},409);
- if(!["higgsfield","fal","elevenlabs","deepgram","eroq"].includes(provider.code))return reply({error:"PROVIDER_ADAPTER_NOT_READY",provider:provider.name},501);
- const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="elevenlabs"?Deno.env.get("ELEVENLABS_API_KEY"):provider.code==="deepgram"?Deno.env.get("DEEPGRAM_API_KEY"):provider.code==="eroq"?Deno.env.get("EROQ_API_KEY"):Deno.env.get("FAL_KEY");
+ if(!["higgsfield","fal","elevenlabs","deepgram","eroq","alexya"].includes(provider.code))return reply({error:"PROVIDER_ADAPTER_NOT_READY",provider:provider.name},501);
+ const apiKey=provider.code==="higgsfield"?Deno.env.get("HIGGSFIELD_API_KEY"):provider.code==="elevenlabs"?Deno.env.get("ELEVENLABS_API_KEY"):provider.code==="deepgram"?Deno.env.get("DEEPGRAM_API_KEY"):provider.code==="eroq"?Deno.env.get("EROQ_API_KEY"):provider.code==="alexya"?Deno.env.get("ALEXYA_API_KEY"):Deno.env.get("FAL_KEY");
  if(!apiKey)return reply({error:provider.code.toUpperCase()+"_API_KEY_MISSING"},503);
  const path=String(model.api_provider_model||"");
  if(!path||path.startsWith("/")||path.includes(".."))return reply({error:"MODEL_API_PATH_NOT_CONFIGURED",model:model.name},409);
@@ -211,8 +211,65 @@ Deno.serve(async(req:Request)=>{
       :{prompt,...parameters};
  }
  if(provider.code==="eroq")providerBody=model.modality==="image"?{model:path,prompt,n:1,response_format:"url",...parameters}:model.modality==="music"?{model:path,prompt,seconds:Math.min(240,Math.max(30,duration)),n:1,...parameters}:{model:path,prompt,seconds:duration,resolution,aspect:String(body.aspect_ratio||"9:16"),...parameters};
+ if(provider.code==="alexya"){
+  try{
+   const uploadInput=async(raw:string,kind:string):Promise<string>=>{
+    const u=new URL(raw);if(u.protocol!=="https:")throw new Error("Référence Alexya invalide.");
+    const source=await fetch(u.toString());if(!source.ok)throw new Error("Téléchargement de la référence impossible.");
+    let contentType=(source.headers.get("content-type")||"").split(";")[0];
+    if(!contentType||contentType==="application/octet-stream")contentType=kind.includes("video")?"video/mp4":kind.includes("audio")?"audio/mpeg":"image/jpeg";
+    const bytes=new Uint8Array(await source.arrayBuffer());
+    if(bytes.byteLength>100*1024*1024)throw new Error("Le fichier de référence dépasse 100 Mo.");
+    const presign=await fetch("https://alexya.ai/api/v1/uploads/presign",{method:"POST",headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},body:JSON.stringify({kind,content_type:contentType,file_name:"winner-reference"})});
+    const signed=await presign.json().catch(()=>({}));
+    if(!presign.ok||!signed.upload_url||!signed.public_url)throw new Error(String(signed.message||signed.error?.message||"Alexya n'a pas accepté le téléversement."));
+    const put=await fetch(String(signed.upload_url),{method:"PUT",headers:{"Content-Type":contentType},body:bytes});
+    if(!put.ok)throw new Error("Échec du téléversement de la référence vers Alexya.");
+    return String(signed.public_url);
+   };
+   const imageInputs=Array.isArray(parameters.image_urls)?parameters.image_urls.filter((x:any)=>typeof x==="string"&&x.startsWith("https://")).slice(0,30):[];
+   const videoInputs=Array.isArray(parameters.video_urls)?parameters.video_urls.filter((x:any)=>typeof x==="string"&&x.startsWith("https://")).slice(0,10):[];
+   if(typeof parameters.video_url==="string"&&parameters.video_url.startsWith("https://")&&!videoInputs.includes(parameters.video_url))videoInputs.unshift(parameters.video_url);
+   const audioInputs=Array.isArray(parameters.audio_urls)?parameters.audio_urls.filter((x:any)=>typeof x==="string"&&x.startsWith("https://")).slice(0,10):[];
+   if(path==="image/fast"||path==="image/high_quality"||path==="image/gpt2"){
+    const uploaded:string[]=[];for(const raw of imageInputs)uploaded.push(await uploadInput(raw,"image_input"));
+    providerBody={prompt,mode:path==="image/fast"?"fast":path==="image/high_quality"?"high_quality":"gpt2",aspect_ratio:String(body.aspect_ratio||"1:1")};
+    if(path==="image/gpt2"){providerBody.quality=String(parameters.quality||"medium");providerBody.size=String(parameters.size||"1K");}
+    if(uploaded.length)providerBody.image_urls=uploaded;
+   }else if(path==="video/generate"){
+    const startRaw=String(parameters.start_image_url||imageInputs[0]||"");
+    if(!startRaw)throw new Error("Alexya Cinematic exige une image de départ.");
+    const startImage=await uploadInput(startRaw,"video_start_frame");
+    const endRaw=String(parameters.end_image_url||imageInputs[1]||"");
+    const endImage=endRaw?await uploadInput(endRaw,"video_end_frame"):undefined;
+    providerBody={prompt,mode:"cinematic",duration:Math.min(15,Math.max(3,duration)),sound_enabled:Boolean(parameters.sound_enabled),start_image_url:startImage,...(endImage?{end_image_url:endImage}:{})};
+   }else if(path==="video/seedance"||path==="video/seedance-2-5"){
+    const images:string[]=[];for(const raw of imageInputs)images.push(await uploadInput(raw,"seedance_image"));
+    const videos:string[]=[];for(const raw of videoInputs)videos.push(await uploadInput(raw,"seedance_video"));
+    const audios:string[]=[];for(const raw of audioInputs)audios.push(await uploadInput(raw,"seedance_audio"));
+    providerBody={prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),generate_audio:parameters.generate_audio!==false,...(images.length?{reference_image_urls:images}:{}),...(videos.length?{reference_video_urls:videos}:{}),...(audios.length?{reference_audio_urls:audios}:{})};
+   }else if(path==="video/omni"){
+    const images:string[]=[];for(const raw of imageInputs)images.push(await uploadInput(raw,"omni_image"));
+    const videos:string[]=[];for(const raw of videoInputs)videos.push(await uploadInput(raw,"omni_video"));
+    providerBody={prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"16:9"),...(images.length?{reference_image_urls:images}:{}),...(videos[0]?{reference_video_url:videos[0]}:{})};
+   }else if(path==="video/nova"){
+    const images:string[]=[];for(const raw of imageInputs)images.push(await uploadInput(raw,"nova_image"));
+    const videos:string[]=[];for(const raw of videoInputs)videos.push(await uploadInput(raw,"nova_video"));
+    providerBody={prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"16:9"),...(images.length?{reference_image_urls:images}:{}),...(videos.length?{reference_video_urls:videos}:{})};
+   }else if(path==="video/replace"){
+    if(!videoInputs.length||!imageInputs.length)throw new Error("Alexya Replace exige une vidéo source et une photo du personnage.");
+    const images:string[]=[];for(const raw of imageInputs.slice(0,4))images.push(await uploadInput(raw,"replace_image"));
+    const sourceVideo=await uploadInput(videoInputs[0],"replace_video");
+    providerBody={prompt,video_url:sourceVideo,image_urls:images};
+   }else throw new Error("Route de modèle Alexya non prise en charge : "+path);
+  }catch(alexyaErr){
+   const detail=alexyaErr instanceof Error?alexyaErr.message:"Erreur de préparation des fichiers Alexya.";
+   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"ALEXYA_INPUT_PREPARATION_FAILED",p_error_message:detail});
+   return reply({error:"ALEXYA_INPUT_PREPARATION_FAILED",message:detail,refunded:true},502);
+  }
+ }
  const apiResponse=await fetch(providerUrl,{
-  method:"POST",headers:{"Authorization":(provider.code==="eroq"?"Bearer ":"Key ")+apiKey,"Content-Type":"application/json"},
+  method:"POST",headers:{"Authorization":(["eroq","alexya"].includes(provider.code)?"Bearer ":"Key ")+apiKey,"Content-Type":"application/json"},
   body:JSON.stringify(providerBody)
  });
  const providerData=await apiResponse.json().catch(()=>({}));
@@ -234,7 +291,7 @@ Deno.serve(async(req:Request)=>{
  }
  const {error:providerJobError}=await admin.from("provider_jobs").insert({
   generation_job_id:jobId,provider_id:model.provider_id,external_job_id:requestId,status:"submitted",
-  request_metadata:{model_path:path,modality:model.modality,duration,resolution,status_url:provider.code==="eroq"?"https://eroq.ai/v1"+(model.modality==="image"?"/images/generations/":model.modality==="music"?"/music/generations/":"/videos/generations/")+encodeURIComponent(requestId):(providerData.status_url||null),response_url:providerData.response_url||null},
+  request_metadata:{model_path:path,modality:model.modality,duration,resolution,status_url:provider.code==="eroq"?"https://eroq.ai/v1"+(model.modality==="image"?"/images/generations/":model.modality==="music"?"/music/generations/":"/videos/generations/")+encodeURIComponent(requestId):provider.code==="alexya"?(providerData.poll_url||("https://alexya.ai/api/v1/generations/"+encodeURIComponent(requestId))):(providerData.status_url||null),response_url:providerData.response_url||null},
   response_metadata:providerData
  });
  if(providerJobError){
