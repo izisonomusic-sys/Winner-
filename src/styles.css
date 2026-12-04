@@ -288,3 +288,6 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 }
 .sidebar{overflow-y:auto;overscroll-behavior:contain;}
 .sidebar-bottom{padding-bottom:8px;}
+
+.alixya-file-button{display:inline-flex!important;align-items:center;justify-content:center;position:relative;cursor:pointer;}
+.alixya-file-button input{display:none!important;}
