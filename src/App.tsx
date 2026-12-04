@@ -66,15 +66,20 @@ function App(){
   },[]);
 
   useEffect(()=>{
-    if(!supabase)return;
+    if(!supabase||!session)return;
+    let active=true;
     Promise.all([
       supabase.from('ai_providers').select('id,code,name,status,logo_url').order('name'),
       supabase.from('ai_models').select('id,provider_id,code,name,modality,status,minimum_plan,capabilities').order('name')
     ]).then(([p,m])=>{
-      if(p.data)setProviders(p.data as Provider[]);
-      if(m.data)setModels(m.data as Model[]);
+      if(!active)return;
+      if(p.error)setNotice('Impossible de charger les fournisseurs IA : '+p.error.message);
+      else setProviders((p.data||[]) as Provider[]);
+      if(m.error)setNotice('Impossible de charger les modèles IA : '+m.error.message);
+      else setModels((m.data||[]) as Model[]);
     });
-  },[]);
+    return()=>{active=false;};
+  },[session]);
 
   useEffect(()=>{const id=window.setInterval(()=>setPromoIndex(i=>(i+1)%promoTexts.length),5000);return()=>window.clearInterval(id);},[]);
 
