@@ -165,7 +165,7 @@ function App(){
       if(error)throw error;
       if(data?.error)throw new Error(data.message||data.error);
       setPendingPaymentId(String(data.payment_id||''));
-      if(data.checkout_url)window.open(data.checkout_url,'_blank','noopener,noreferrer');
+      if(data.checkout_url)window.location.assign(data.checkout_url);
       setNotice(data.message||'Demande SasPay envoyée. Confirme le paiement sur ton téléphone ; les crédits seront ajoutés après vérification.');
     }catch(err){setNotice(err instanceof Error?err.message:'Impossible de démarrer le paiement SasPay.');}
     finally{setPaymentBusy(false);}
