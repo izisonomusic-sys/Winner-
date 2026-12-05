@@ -6,13 +6,10 @@ Le frontend et les Edge Functions utilisent SasPay SoftPay. Aucun secret ne doit
 
 Dans Supabase → Project Settings → Edge Functions → Secrets, ajouter :
 
-- `SASPAY_API_KEY` : clé de sandbox commençant par `sk_test_`.
+- `SASPAY_API_KEY` : clé serveur SasPay (`sk_test_` en sandbox, `sk_live_` en production).
 - `SASPAY_WEBHOOK_SECRET` : secret de signature affiché une seule fois lors de la création du webhook SasPay.
 - `APP_URL` : `https://winner-ax2o.onrender.com`.
-- `SASPAY_NETWORK_TG_MTN` : code exact MTN MoMo du Togo retourné par `GET /pricing/my-rates/`.
-- `SASPAY_NETWORK_TG_MOOV` : code exact Moov Money du Togo retourné par `GET /pricing/my-rates/`.
-
-Les deux codes réseau sont volontairement des valeurs de configuration : ne pas les deviner. Utiliser les codes exacts activés sur le compte marchand SasPay.
+Aucun code réseau ne doit être ajouté manuellement dans les secrets. Le backend doit les lire depuis `GET /pricing/my-rates/` selon le pays et le moyen de paiement sélectionnés. La liste des pays vient de `GET /countries/` (public).
 
 ## Lire les codes réseau
 
@@ -45,4 +42,4 @@ Le webhook vérifie `X-Webhook-Timestamp` (fenêtre de 300 secondes), la signatu
 
 WINNER envoie des montants décimaux sous forme de chaînes, en XOF, avec `fee_charge_mode: ADD_ON`. Le montant affiché dans le portefeuille est donc le montant de base ; des frais peuvent s'ajouter. Les valeurs `charged` et `net_amount` sont conservées dans les métadonnées de la transaction après vérification.
 
-Les fonctions de création et de vérification exigent une clé `sk_test_` tant que les essais ne sont pas terminés. Ne passer à `sk_live_` qu'après validation complète en sandbox et accord explicite de mise en production.
+Les fonctions de création et de vérification acceptent une clé serveur `sk_test_` ou `sk_live_`. Utiliser `sk_test_` pour les essais et `sk_live_` uniquement pour la production après validation complète en sandbox.
