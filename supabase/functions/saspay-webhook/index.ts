@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-const BASE="https://api.saspay.me/api/v1";
+const BASE=(Deno.env.get("SASPAY_BASE_URL")||"https://api.saspay.me/api/v1").replace(/\/+$/,"");
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json"}});
 function equal(a:string,b:string){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
 async function valid(raw:Uint8Array,sig:string,ts:string,secret:string){if(!/^\d+$/.test(ts)||Math.abs(Date.now()/1000-Number(ts))>300||!/^[a-f0-9]{64}$/.test(sig))return false;const p=new TextEncoder().encode(ts+".");const m=new Uint8Array(p.length+raw.length);m.set(p);m.set(raw,p.length);const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const h=new Uint8Array(await crypto.subtle.sign("HMAC",k,m));return equal([...h].map(x=>x.toString(16).padStart(2,"0")).join(""),sig);}
