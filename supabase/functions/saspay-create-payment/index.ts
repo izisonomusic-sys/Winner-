@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-const BASE="https://api.saspay.me/api/v1";
+const BASE=(Deno.env.get("SASPAY_BASE_URL")||"https://api.saspay.me/api/v1").replace(/\/+$/,"");
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 function amountDecimal(minor:number):string{if(!Number.isSafeInteger(minor)||minor<=0)throw new Error("INVALID_AMOUNT");const n=BigInt(minor);return(n/100n).toString()+"."+(n%100n).toString().padStart(2,"0");}
