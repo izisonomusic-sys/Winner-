@@ -34,7 +34,7 @@ Deno.serve(async(req:Request)=>{
  if(model.capabilities?.requires_video_reference&&!parameters.video_url)return reply({error:"VIDEO_REFERENCE_REQUIRED",message:"Ce modèle nécessite une vidéo de référence. Ajoutez une vidéo avant de lancer la création."},400);
  const {data:reservation,error:reserveError}=await userClient.rpc("reserve_generation_credits",{
   p_model_id:modelId,p_duration_seconds:duration,p_resolution:resolution,p_prompt:prompt,
-  p_parameters:{...parameters,aspect_ratio:String(body.aspect_ratio||"9:16"),generation_type:generationType},
+  p_parameters:{...parameters,...(body.pricing_context==="influencer_studio"?{influencer_studio:true}:{}),aspect_ratio:String(body.aspect_ratio||"9:16"),generation_type:generationType},
   p_idempotency_key:idem
  });
  if(reserveError)return reply({error:"RESERVATION_REJECTED",message:reserveError.message},400);
