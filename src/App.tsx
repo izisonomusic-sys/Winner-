@@ -293,6 +293,210 @@ function App(){
   </div>;
 }
 
+
+function InfluencerStudio({credits,providers,models,planCode,setNotice,onCreditsChanged,onNavigate}:{credits:number;providers:Provider[];models:Model[];planCode:string;setNotice:(s:string)=>void;onCreditsChanged:()=>Promise<void>;onNavigate:(page:'ad'|'video'|'image'|'music')=>void}){
+  type SavedInfluencer={id:string;name:string;description:string|null;image_path:string;created_at:string;created_by_model_id?:string|null;provider_id?:string|null;signedUrl?:string;assets?:any[]};
+  const [items,setItems]=useState<SavedInfluencer[]>([]);
+  const [selectedId,setSelectedId]=useState('');
+  const [name,setName]=useState('');
+  const [prompt,setPrompt]=useState('');
+  const [providerId,setProviderId]=useState('');
+  const [modelId,setModelId]=useState('');
+  const [quoteCredits,setQuoteCredits]=useState(0);
+  const [quoteBusy,setQuoteBusy]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [assistantBusy,setAssistantBusy]=useState(false);
+  const [assistantRequest,setAssistantRequest]=useState('');
+  const [error,setError]=useState('');
+  const [packProgress,setPackProgress]=useState('');
+  const planRank=(code:string)=>({free:0,creator:1,pro:2,studio:3}[code]??0);
+  const imageModels=useMemo(()=>models.filter(m=>m.modality==='image'&&m.status==='active'&&planRank(planCode)>=planRank(m.minimum_plan||String(m.capabilities?.minimum_plan||'free'))&&providers.some(p=>p.id===m.provider_id&&p.status==='active')),[models,providers,planCode]);
+  const providerOptions=useMemo(()=>providers.filter(p=>imageModels.some(m=>m.provider_id===p.id)),[providers,imageModels]);
+  const selectedProvider=providerOptions.find(p=>p.id===providerId);
+  const availableModels=imageModels.filter(m=>m.provider_id===providerId);
+  const selectedModel=availableModels.find(m=>m.id===modelId);
+  const selected=items.find(x=>x.id===selectedId);
+  const viewPack=[
+    {type:'front',label:'Vue de face',prompt:'front full-body view, standing naturally, face clearly visible'},
+    {type:'back',label:'Vue de dos',prompt:'full-body back view, same outfit and same hairstyle, facing away from camera'},
+    {type:'left_profile',label:'Profil gauche',prompt:'left side profile, face turned exactly 90 degrees, same identity'},
+    {type:'right_profile',label:'Profil droit',prompt:'right side profile, face turned exactly 90 degrees, same identity'},
+    {type:'portrait',label:'Portrait du visage',prompt:'close-up portrait, shoulders and face, neutral expression'},
+    {type:'expression',label:'Expressions',prompt:'three-quarter portrait with a natural friendly smile and expressive eyes'},
+    {type:'pose',label:'Pose complète',prompt:'full-body editorial pose, confident natural posture'}
+  ];
+  const canUseReference=!!(selectedModel?.capabilities?.image_input||selectedModel?.capabilities?.supports_image_reference);
+  const load=async()=>{
+    if(!supabase)return;
+    const {data:{user}}=await supabase.auth.getUser();
+    if(!user)return;
+    const {data,error:loadError}=await supabase.from('ai_influencers').select('id,name,description,image_path,created_at,created_by_model_id,provider_id').eq('user_id',user.id).order('created_at',{ascending:false});
+    if(loadError){setError(loadError.message);return;}
+    const rows=await Promise.all((data||[]).map(async item=>{
+      const [{data:link},{data:assets}]=await Promise.all([
+        supabase!.storage.from('winner-creations').createSignedUrl(item.image_path,3600),
+        supabase!.from('ai_influencer_assets').select('id,view_type,object_path,generation_job_id,model_id,provider_id,created_at,is_primary').eq('influencer_id',item.id).eq('user_id',user.id).order('created_at',{ascending:true})
+      ]);
+      const signedAssets=await Promise.all((assets||[]).map(async asset=>{
+        const {data:assetLink}=await supabase!.storage.from('winner-creations').createSignedUrl(asset.object_path,3600);
+        return {...asset,signedUrl:assetLink?.signedUrl};
+      }));
+      return {...item,signedUrl:link?.signedUrl,assets:signedAssets};
+    }));
+    setItems(rows);
+    setSelectedId(current=>current||rows[0]?.id||'');
+  };
+  useEffect(()=>{void load();},[]);
+  useEffect(()=>{
+    if(!providerId&&providerOptions.length){
+      const preferred=providerOptions.find(p=>p.code==='higgsfield')||providerOptions[0];
+      setProviderId(preferred.id);
+    }
+  },[providerId,providerOptions]);
+  useEffect(()=>{
+    if(!availableModels.length){setModelId('');return;}
+    if(!availableModels.some(m=>m.id===modelId)){
+      const preferred=availableModels.find(m=>m.code==='higgsfield_ai_influencer')||availableModels.find(m=>m.capabilities?.image_input||m.capabilities?.supports_image_reference)||availableModels[0];
+      setModelId(preferred.id);
+    }
+  },[providerId,availableModels,modelId]);
+  useEffect(()=>{
+    if(!selectedModel||!supabase){setQuoteCredits(0);return;}
+    let alive=true;setQuoteBusy(true);
+    supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:1,p_resolution:'any',p_parameters:{generation_type:'image'}}).then(({data,error:quoteError})=>{
+      if(!alive)return;
+      const row=Array.isArray(data)?data[0]:data;
+      setQuoteCredits(!quoteError&&row?Number(row.credits||0):0);
+      setQuoteBusy(false);
+    });
+    return()=>{alive=false;};
+  },[selectedModel?.id]);
+  const runGeneration=async(textPrompt:string,referenceUrl?:string)=>{
+    if(!supabase||!selectedModel)throw new Error('Sélectionnez un modèle d’image disponible.');
+    const {data:{user}}=await supabase.auth.getUser();
+    if(!user)throw new Error('Reconnectez-vous pour créer une influenceuse IA.');
+    const {data:quoteData,error:quoteError}=await supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:1,p_resolution:'any',p_parameters:{generation_type:'image'}});
+    const quote=Array.isArray(quoteData)?quoteData[0]:quoteData;
+    if(quoteError||!quote)throw new Error('Le tarif de ce modèle n’est pas configuré.');
+    if(credits<Number(quote.credits))throw new Error('Crédits insuffisants : '+Number(quote.credits)+' nécessaires pour cette image.');
+    const parameters:Record<string,any>={};
+    if(selectedModel.code==='higgsfield_ai_influencer'){
+      parameters.tier='normal';parameters.selection={gender:['female']};
+      if(referenceUrl)parameters.image_url=referenceUrl;
+    }else if(referenceUrl){
+      parameters.image_urls=[referenceUrl];
+    }
+    const {data:started,error:startError}=await supabase.functions.invoke('generation-start',{body:{
+      model_id:selectedModel.id,prompt:textPrompt,duration_seconds:1,resolution:'any',aspect_ratio:'9:16',
+      idempotency_key:crypto.randomUUID(),parameters,generation_type:'image'
+    }});
+    if(startError||started?.error||!started?.job_id)throw new Error(started?.message||started?.error||startError?.message||'Impossible de lancer la génération.');
+    for(let attempt=0;attempt<90;attempt++){
+      await new Promise(resolve=>window.setTimeout(resolve,5000));
+      const {data:status,error:statusError}=await supabase.functions.invoke('generation-status',{body:{job_id:started.job_id}});
+      if(statusError)continue;
+      if(status?.status==='refunded')throw new Error(status.error_message||'La génération a échoué. Les crédits ont été restitués.');
+      if(status?.status==='succeeded'){
+        const asset=status.assets?.find((x:any)=>x.asset_type==='image')||status.assets?.[0];
+        if(!asset?.object_path)throw new Error('La génération est terminée, mais le fichier image est introuvable.');
+        return {asset,jobId:started.job_id};
+      }
+    }
+    throw new Error('La génération prend plus de temps que prévu. Consultez Ma bibliothèque dans quelques instants.');
+  };
+  const createInfluencer=async()=>{
+    if(!name.trim()||name.trim().length<2){setError('Donnez un nom de deux caractères minimum à votre personnage.');return;}
+    if(prompt.trim().length<10){setError('Décrivez suffisamment le visage, les cheveux, le style et l’apparence du personnage.');return;}
+    if(!selectedModel){setError('Aucun modèle d’image actif n’est disponible avec votre formule.');return;}
+    if(quoteBusy||!quoteCredits)return;
+    if(credits<quoteCredits){setError('Crédits insuffisants : '+quoteCredits+' nécessaires.');return;}
+    setBusy(true);setError('');setNotice('Création de votre personnage IA en cours…');
+    try{
+      const {asset,jobId}=await runGeneration(prompt.trim());
+      const {data:{user}}=await supabase!.auth.getUser();
+      if(!user)throw new Error('Session expirée après la génération.');
+      const {data:saved,error:saveError}=await supabase!.from('ai_influencers').insert({
+        user_id:user.id,name:name.trim(),description:prompt.trim(),image_path:asset.object_path,
+        created_by_model_id:selectedModel.id,provider_id:selectedModel.provider_id,reference_prompt:prompt.trim()
+      }).select('id,name,description,image_path,created_at,created_by_model_id,provider_id').single();
+      if(saveError||!saved)throw new Error('Image créée, mais impossible d’enregistrer le personnage : '+(saveError?.message||'erreur inconnue'));
+      const {error:assetError}=await supabase!.from('ai_influencer_assets').insert({
+        influencer_id:saved.id,user_id:user.id,view_type:'portrait',generation_job_id:jobId,
+        model_id:selectedModel.id,provider_id:selectedModel.provider_id,object_path:asset.object_path,is_primary:true,prompt:prompt.trim()
+      });
+      if(assetError)setNotice('Personnage enregistré. La fiche principale est disponible, mais son historique de vues n’a pas pu être créé.');
+      setName('');await load();setSelectedId(saved.id);await onCreditsChanged();
+      setNotice('Votre influenceuse IA « '+saved.name+' » a été créée et enregistrée. Vous pouvez maintenant générer son pack de vues.');
+    }catch(e){setError(e instanceof Error?e.message:'Une erreur est survenue pendant la création.');}
+    finally{setBusy(false);}
+  };
+  const generatePack=async()=>{
+    if(!selected||!selected.signedUrl||!selectedModel)return;
+    if(!canUseReference){setError('Choisissez un modèle d’image qui accepte les images de référence pour conserver le même personnage.');return;}
+    const total=quoteCredits*viewPack.length;
+    if(credits<total){setError('Le pack complet nécessite environ '+total+' crédits. Votre solde est de '+credits+' crédits.');return;}
+    setBusy(true);setError('');setPackProgress('Préparation du pack…');
+    let completed=0;
+    try{
+      const {data:{user}}=await supabase!.auth.getUser();
+      if(!user)throw new Error('Reconnectez-vous.');
+      for(const view of viewPack){
+        setPackProgress('Génération '+(completed+1)+'/'+viewPack.length+' : '+view.label);
+        const viewPrompt='Use the supplied reference image as the exact same adult AI character. Preserve the same face identity, facial proportions, skin tone, eye shape, hairstyle, hair color, body proportions and overall appearance. Do not redesign or replace the person. Generate one clean consistent character reference image. Requested view: '+view.prompt+'. Original character description: '+(selected.reference_prompt||selected.description||selected.name);
+        const {asset,jobId}=await runGeneration(viewPrompt,selected.signedUrl);
+        const {error:insertError}=await supabase!.from('ai_influencer_assets').insert({
+          influencer_id:selected.id,user_id:user.id,view_type:view.type,generation_job_id:jobId,
+          model_id:selectedModel.id,provider_id:selectedModel.provider_id,object_path:asset.object_path,is_primary:false,prompt:viewPrompt
+        });
+        if(insertError)throw new Error(view.label+' créée mais non enregistrée dans la fiche : '+insertError.message);
+        completed++;
+        await onCreditsChanged();
+      }
+      await load();setNotice('Pack terminé : '+completed+' vues supplémentaires ont été ajoutées à « '+selected.name+' ».');
+    }catch(e){await load();setError((e instanceof Error?e.message:'Erreur pendant le pack')+' '+completed+' vue(s) sur '+viewPack.length+' terminée(s). Les générations terminées restent enregistrées et facturées individuellement.');}
+    finally{setBusy(false);setPackProgress('');await onCreditsChanged();}
+  };
+  const askAssistant=async()=>{
+    if(!assistantRequest.trim()||assistantBusy||!supabase)return;
+    setAssistantBusy(true);setError('');
+    try{
+      const {data,error:invokeError}=await supabase.functions.invoke('creation-advisor',{body:{messages:[
+        {role:'user',content:'Aide-moi à concevoir une influenceuse IA adulte, originale et cohérente. Voici mon idée : '+assistantRequest.trim()+'. Rédige un prompt détaillé prêt à utiliser pour générer son portrait de référence, en français, sans nommer une personne réelle.'}
+      ]}});
+      if(invokeError||!data?.ok||!data?.reply)throw new Error(data?.message||invokeError?.message||'Assistant IA indisponible.');
+      setPrompt(String(data.reply).slice(0,4000));setAssistantRequest('');
+    }catch(e){setError(e instanceof Error?e.message:'Impossible de contacter l’assistant IA.');}
+    finally{setAssistantBusy(false);}
+  };
+  return <section className="influencer-studio-page">
+    <div className="influencer-studio-intro"><span className="eyebrow">PERSONNAGES IA RÉUTILISABLES</span><h2>Créez votre influenceuse. Gardez son identité.</h2><p>Créez un personnage original, construisez sa fiche avec plusieurs angles et réutilisez-le dans vos images, vidéos et publicités.</p><div className="influencer-studio-balance"> <Sparkles size={15}/>{money(credits)} crédits disponibles</div></div>
+    <div className="influencer-studio-layout">
+      <div className="influencer-create-panel">
+        <span className="eyebrow">ÉTAPE 1 · PERSONNAGE</span><h3>Créer une nouvelle influenceuse IA</h3>
+        <label>Nom du personnage<input value={name} onChange={e=>setName(e.target.value)} maxLength={60} placeholder="Ex. Mila, Aïcha, Lina…"/></label>
+        <label>Fournisseur<select value={providerId} onChange={e=>setProviderId(e.target.value)}><option value="">Sélectionner un fournisseur</option>{providerOptions.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label>Modèle d’image<select value={modelId} onChange={e=>setModelId(e.target.value)} disabled={!providerId}><option value="">Sélectionner un modèle</option>{availableModels.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+        <label>Description du personnage<textarea value={prompt} onChange={e=>setPrompt(e.target.value)} rows={5} maxLength={4000} placeholder="Décrivez un personnage adulte : visage, teint, cheveux, yeux, silhouette, style vestimentaire, personnalité et univers visuel…"/></label>
+        <div className="influencer-assistant"><label>Assistant IA · Aidez-moi à écrire le prompt<input value={assistantRequest} onChange={e=>setAssistantRequest(e.target.value)} placeholder="Ex. Une créatrice de mode africaine, élégante…"/></label><button type="button" className="btn-outline" onClick={askAssistant} disabled={assistantBusy||!assistantRequest.trim()}>{assistantBusy?'L’assistant réfléchit…':'Améliorer mon idée avec l’IA'}</button></div>
+        <div className="influencer-price-line"><span>Coût estimé pour le personnage</span><strong>{quoteBusy?'Calcul…':quoteCredits?money(quoteCredits)+' crédits':'Tarif indisponible'}</strong></div>
+        <button type="button" className="btn-primary influencer-generate-button" onClick={createInfluencer} disabled={busy||quoteBusy||!quoteCredits||!selectedModel}>{busy?'Génération en cours…':'Créer mon influenceuse IA'} <Sparkles size={16}/></button>
+        {error&&<p className="influencer-error">{error}</p>}
+        <small>Chaque génération utilise le système normal de réservation et de débit des crédits WINNER.</small>
+      </div>
+      <div className="influencer-library-panel">
+        <div className="influencer-library-heading"><div><span className="eyebrow">VOTRE COLLECTION</span><h3>Mes influenceuses IA</h3></div><span>{items.length} personnage(s)</span></div>
+        {items.length===0?<div className="influencer-empty"><Sparkles size={30}/><b>Aucun personnage enregistré</b><p>Créez votre première influenceuse pour commencer votre collection.</p></div>:<div className="influencer-character-grid">{items.map(item=><button type="button" key={item.id} className={selectedId===item.id?'influencer-character-card selected':'influencer-character-card'} onClick={()=>setSelectedId(item.id)}>{item.signedUrl?<img src={item.signedUrl} alt={item.name}/>:<div className="influencer-character-placeholder"><UserRound/></div>}<strong>{item.name}</strong><small>{item.assets?.length||0} vue(s) enregistrée(s)</small></button>)}</div>}
+        {selected&&<div className="influencer-selected-detail">
+          <div className="influencer-selected-head">{selected.signedUrl?<img src={selected.signedUrl} alt={selected.name}/>:<UserRound/>}<div><span className="eyebrow">FICHE PERSONNAGE</span><h3>{selected.name}</h3><p>{selected.description||'Personnage IA enregistré'}</p></div></div>
+          <div className="influencer-views-grid">{(selected.assets||[]).map(asset=><div key={asset.id} className="influencer-view-card">{asset.signedUrl?<img src={asset.signedUrl} alt={asset.view_type}/>:<div/>}<span>{viewPack.find(v=>v.type===asset.view_type)?.label||asset.view_type}</span></div>)}</div>
+          <div className="influencer-pack-controls"><div><b>Pack de cohérence · 7 vues</b><small>{canUseReference?'Le modèle sélectionné accepte une image de référence.':'Sélectionnez un modèle compatible avec les images de référence pour générer le pack.'}</small><small>Estimation : {quoteBusy?'calcul…':money(quoteCredits*viewPack.length)+' crédits au total'}</small></div><button type="button" className="btn-primary" onClick={generatePack} disabled={busy||quoteBusy||!canUseReference||!quoteCredits}>{busy?(packProgress||'Génération…'):'Générer le pack complet'}</button></div>
+          <div className="influencer-reuse-actions"><button type="button" className="btn-outline" onClick={()=>onNavigate('image')}>Créer une image</button><button type="button" className="btn-outline" onClick={()=>onNavigate('video')}>Créer une vidéo</button><button type="button" className="btn-outline" onClick={()=>onNavigate('ad')}>Créer une publicité</button></div>
+        </div>}
+      </div>
+    </div>
+  </section>;
+}
+
 type AdvisorMessage={role:'user'|'assistant';content:string};
 function CreationAdvisor({onNavigate}:{onNavigate:(page:'ad'|'video'|'image'|'music')=>void}){
   const [messages,setMessages]=useState<AdvisorMessage[]>([{role:'assistant',content:'Bonjour ! Je suis votre conseiller de création WINNER. Dites-moi ce que vous voulez produire, le résultat recherché, la durée et votre budget. Je comparerai les modèles réellement disponibles et je vous proposerai le meilleur compromis entre qualité et coût.'}]);
