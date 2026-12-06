@@ -1,0 +1,109 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const reply = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return reply({ ok: false, message: "Méthode non autorisée." }, 405);
+
+  const authorization = req.headers.get("Authorization") || "";
+  if (!authorization.startsWith("Bearer ")) return reply({ ok: false, message: "Connexion requise." }, 401);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const eroqKey = Deno.env.get("EROQ_API_KEY") || "";
+  if (!supabaseUrl || !anonKey || !serviceKey || !eroqKey) {
+    return reply({ ok: false, message: "Le conseiller IA n'est pas encore configuré côté serveur." }, 503);
+  }
+
+  const authClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
+  const { data: { user }, error: authError } = await authClient.auth.getUser();
+  if (authError || !user) return reply({ ok: false, message: "Session invalide. Reconnectez-vous." }, 401);
+
+  let body: any;
+  try { body = await req.json(); } catch { return reply({ ok: false, message: "Message invalide." }, 400); }
+  const incoming = Array.isArray(body?.messages) ? body.messages : [];
+  const messages = incoming
+    .filter((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m?.content === "string")
+    .slice(-12)
+    .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, 2000) }));
+  if (!messages.length || !messages.some((m: any) => m.role === "user")) {
+    return reply({ ok: false, message: "Écrivez d'abord ce que vous souhaitez créer." }, 400);
+  }
+
+  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const [{ data: models, error: modelError }, { data: providers, error: providerError }, { data: prices }] = await Promise.all([
+    admin.from("ai_models").select("id,provider_id,code,name,modality,capabilities,minimum_plan,api_provider_model,status").eq("status", "active"),
+    admin.from("ai_providers").select("id,code,name,status").eq("status", "active"),
+    admin.from("model_pricing").select("model_id,provider_cost_minor,operational_cost_minor,target_margin_minor,payment_fee_percent,customer_price_minor,unit,unit_quantity,resolution,valid_from,valid_until,is_active").eq("is_active", true).order("valid_from", { ascending: false }),
+  ]);
+  if (modelError || providerError) return reply({ ok: false, message: "Impossible de lire le catalogue IA pour le moment." }, 500);
+
+  const providerById = new Map((providers || []).map((p: any) => [p.id, p]));
+  const now = Date.now();
+  const priceByModel = new Map<string, any[]>();
+  for (const price of prices || []) {
+    if (new Date(price.valid_from).getTime() > now || (price.valid_until && new Date(price.valid_until).getTime() <= now)) continue;
+    const list = priceByModel.get(price.model_id) || [];
+    list.push(price);
+    priceByModel.set(price.model_id, list);
+  }
+  const catalog = (models || []).flatMap((model: any) => {
+    const provider: any = providerById.get(model.provider_id);
+    if (!provider) return [];
+    const modelPrices = (priceByModel.get(model.id) || []).slice(0, 6).map((p: any) => ({
+      resolution: p.resolution,
+      customer_price_xof: p.customer_price_minor,
+      provider_cost_xof: p.provider_cost_minor,
+      operating_cost_xof: p.operational_cost_minor,
+      target_margin_xof: p.target_margin_minor,
+      unit: p.unit,
+      unit_quantity: p.unit_quantity,
+    }));
+    return [{
+      model: model.name,
+      model_code: model.code,
+      provider: provider.name,
+      provider_code: provider.code,
+      modality: model.modality,
+      capabilities: model.capabilities || {},
+      minimum_plan: model.minimum_plan || model.capabilities?.minimum_plan || "free",
+      pricing: modelPrices,
+    }];
+  });
+
+  const systemPrompt = `Tu es le conseiller de création de WINNER, une plateforme africaine de génération IA. Tu réponds en français, clairement, chaleureusement et sans inventer.
+Ta mission : comprendre le résultat recherché, poser UNE question ciblée si une information essentielle manque, puis recommander le meilleur modèle actif du catalogue fourni en équilibrant qualité, prix, durée, résolution, références nécessaires et abonnement requis.
+Tu dois comparer au moins une option économique et une option qualité lorsque le catalogue le permet. Cite le fournisseur et le nom exact du modèle, explique pourquoi, donne le coût indicatif en FCFA et en crédits (1 crédit = 50 FCFA), les durées/résolutions réellement permises par ses capacités, ainsi que les limites importantes. Les tarifs listés sont les tarifs clients indicatifs par unité : interprète unit et unit_quantity avec prudence, ne calcule pas un total si l'unité ou la durée ne le permet pas.
+Ne recommande jamais un modèle inactif ou absent du catalogue. Ne prétends pas qu'un modèle sait produire 60 secondes en un seul clip si max_duration_seconds est inférieur. Pour un film dramatique, explique comment construire plusieurs scènes cohérentes, et distingue génération d'un clip et assemblage final. Ne promets pas de fonctionnalité non confirmée.
+Si aucune option ne correspond, dis-le honnêtement et propose la meilleure alternative disponible.
+Catalogue actif à utiliser exclusivement :
+${JSON.stringify(catalog)}`;
+  const response = await fetch("https://eroq.ai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + eroqKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-fable-5-2",
+      messages: [{ role: "system", content: systemPrompt }, ...messages],
+      max_tokens: 750,
+      private: true,
+      user: user.id,
+    }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = String(result?.error?.message || result?.message || "Le fournisseur IA n'a pas répondu.");
+    return reply({ ok: false, message: response.status === 402 ? "Le solde du fournisseur IA est insuffisant pour le conseiller. Réessayez plus tard." : detail.slice(0, 220) }, response.status === 402 ? 503 : 502);
+  }
+  const answer = result?.choices?.[0]?.message?.content;
+  if (typeof answer !== "string" || !answer.trim()) return reply({ ok: false, message: "Le conseiller n'a pas retourné de réponse exploitable." }, 502);
+  return reply({ ok: true, reply: answer.trim(), usage: { credits_spent: result?.usage?.credits_spent ?? null } });
+});
