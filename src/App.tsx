@@ -177,10 +177,10 @@ function App(){
     const selectedCountry=paymentCountries.find((c:any)=>c.code===paymentCountry);
     const dial=String(selectedCountry?.dial_code||callingCodes[paymentCountry]||'').replace(/^\+/,'');
     const digits=phone.replace(/\D/g,'');
-    const hasInternationalPrefix=paymentPhone.trim().startsWith('+');
-    const local=digits.startsWith(dial)&&(hasInternationalPrefix||digits.length>maxLength)?digits.slice(dial.length):digits;
     const minLength=Number(selectedCountry?.phone_min_length||localLengths[paymentCountry]||6);
     const maxLength=Number(selectedCountry?.phone_max_length||localLengths[paymentCountry]||15);
+    const hasInternationalPrefix=paymentPhone.trim().startsWith('+');
+    const local=digits.startsWith(dial)&&(hasInternationalPrefix||digits.length>maxLength)?digits.slice(dial.length):digits;
     if(!dial||local.length<minLength||local.length>maxLength||!/^\d+$/.test(local)){setNotice('Entre un numéro valide pour le pays sélectionné ('+'+'+dial+').');return;}
     if(selectedPaymentMethod?.otp_required&&!paymentOtp.trim()){setNotice(selectedPaymentMethod.otp_instructions||'Ce moyen de paiement exige un code OTP avant la validation.');return;}
     const normalizedPhone='+'+dial+local;
