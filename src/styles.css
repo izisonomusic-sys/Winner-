@@ -309,7 +309,7 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 .alexya-account-note{margin:-5px 0 17px;padding:12px 13px;border:1px solid #6a542f;border-radius:10px;background:#241d14;color:#f0d9ad;font-size:10px;line-height:1.6}
 
 /* WINNER administration dashboard */
-.admin-dashboard{display:grid;gap:18px;color:var(--text)}
+.admin-dashboard{display:grid;gap:18px;color:#f5f5fb}
 .admin-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .admin-heading h2{font-size:clamp(21px,3vw,29px);margin:7px 0}
 .admin-heading p,.admin-panel header p{color:var(--muted);font-size:12px;margin:4px 0 0}
@@ -360,7 +360,7 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 .admin-status.bad{background:#48252d;color:#ff9aa5}
 .admin-status.pending{background:#44391e;color:#f2d28a}
 .admin-inline-stats{font-size:11px;color:var(--muted)}
-.admin-inline-stats b{color:var(--text)}
+.admin-inline-stats b{color:#f5f5fb}
 .admin-error{padding:12px;border-radius:10px;background:#48252d;color:#ffb4bc;font-size:12px}
 @media(max-width:1050px){.admin-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-charts-grid,.admin-two-panels{grid-template-columns:1fr}}
 @media(max-width:600px){.admin-dashboard{gap:13px}.admin-heading{align-items:flex-start}.admin-tools{width:100%;justify-content:space-between}.admin-kpi-grid{gap:8px}.admin-kpi-grid article{padding:11px}.admin-kpi-grid article>span{font-size:9px}.admin-kpi-grid article>strong{font-size:19px}.admin-calendar{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-panel{padding:12px}.admin-list-row{gap:6px;flex-wrap:wrap}.admin-list-row>div{flex-basis:55%}}
@@ -413,45 +413,45 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 
 /* AI influencer studio */
 .influencer-studio-page{display:flex;flex-direction:column;gap:22px}
-.influencer-studio-intro{position:relative;padding:26px;border:1px solid var(--border);border-radius:20px;background:linear-gradient(135deg,rgba(130,91,255,.13),rgba(22,190,180,.07))}
+.influencer-studio-intro{position:relative;padding:26px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(135deg,rgba(130,91,255,.13),rgba(22,190,180,.07))}
 .influencer-studio-intro h2{margin:8px 0;font-size:clamp(24px,3vw,34px);letter-spacing:-.04em}
 .influencer-studio-intro p{max-width:720px;color:var(--muted);line-height:1.65;margin:0}
-.influencer-studio-balance{display:inline-flex;align-items:center;gap:8px;margin-top:15px;padding:8px 12px;border-radius:999px;background:var(--surface);font-weight:700;font-size:13px}
+.influencer-studio-balance{display:inline-flex;align-items:center;gap:8px;margin-top:15px;padding:8px 12px;border-radius:999px;background:var(--panel);font-weight:700;font-size:13px}
 .influencer-studio-layout{display:grid;grid-template-columns:minmax(280px,.85fr) minmax(0,1.4fr);gap:18px;align-items:start}
-.influencer-create-panel,.influencer-library-panel{min-width:0;padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--surface)}
+.influencer-create-panel,.influencer-library-panel{min-width:0;padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
 .influencer-create-panel h3,.influencer-library-heading h3{margin:7px 0 18px;font-size:21px}
 .influencer-create-panel>label{display:flex;flex-direction:column;gap:7px;margin:13px 0;font-size:13px;font-weight:650}
-.influencer-create-panel input,.influencer-create-panel select,.influencer-create-panel textarea{width:100%;padding:12px 13px;border:1px solid var(--border);border-radius:11px;background:var(--background);color:var(--text);font:inherit}
+.influencer-create-panel input,.influencer-create-panel select,.influencer-create-panel textarea{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:#f5f5fb;font:inherit}
 .influencer-create-panel textarea{resize:vertical;min-height:112px}
-.influencer-assistant{display:flex;flex-direction:column;gap:8px;padding:13px;border:1px solid var(--border);border-radius:12px;background:var(--background)}
+.influencer-assistant{display:flex;flex-direction:column;gap:8px;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .influencer-assistant label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:650}
 .influencer-assistant input{padding:10px}
-.influencer-price-line{display:flex;justify-content:space-between;gap:12px;padding:14px 0;margin-top:12px;border-top:1px solid var(--border);font-size:13px}
+.influencer-price-line{display:flex;justify-content:space-between;gap:12px;padding:14px 0;margin-top:12px;border-top:1px solid var(--line);font-size:13px}
 .influencer-generate-button{width:100%;justify-content:center;margin:4px 0 12px}
 .influencer-create-panel>small{display:block;color:var(--muted);font-size:11px;line-height:1.5}
 .influencer-error{padding:10px 12px;border-radius:10px;background:rgba(220,70,70,.1);color:#e46d6d;font-size:13px;line-height:1.5}
 .influencer-library-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .influencer-library-heading>span{font-size:12px;color:var(--muted)}
 .influencer-character-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
-.influencer-character-card{min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--background);color:var(--text);text-align:left;cursor:pointer}
-.influencer-character-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.influencer-character-card img,.influencer-character-placeholder{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:var(--surface-2)}
+.influencer-character-card{min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:#f5f5fb;text-align:left;cursor:pointer}
+.influencer-character-card.selected{border-color:#8b5cf6;box-shadow:0 0 0 1px #8b5cf6}
+.influencer-character-card img,.influencer-character-placeholder{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:var(--panel2)}
 .influencer-character-placeholder{display:grid;place-items:center}
 .influencer-character-card strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .influencer-character-card small{font-size:10px;color:var(--muted)}
 .influencer-empty{min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;color:var(--muted)}
-.influencer-empty b{color:var(--text)}
+.influencer-empty b{color:#f5f5fb}
 .influencer-empty p{max-width:280px;margin:0;font-size:12px;line-height:1.5}
-.influencer-selected-detail{margin-top:20px;padding-top:18px;border-top:1px solid var(--border)}
+.influencer-selected-detail{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
 .influencer-selected-head{display:flex;align-items:center;gap:14px}
 .influencer-selected-head>img{width:82px;height:100px;object-fit:cover;border-radius:12px}
 .influencer-selected-head h3{margin:4px 0;font-size:20px}
 .influencer-selected-head p{margin:0;color:var(--muted);font-size:12px;line-height:1.45;max-height:54px;overflow:auto}
 .influencer-views-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:9px;margin:17px 0}
 .influencer-view-card{min-width:0}
-.influencer-view-card img,.influencer-view-card>div{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:9px;background:var(--background)}
+.influencer-view-card img,.influencer-view-card>div{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:9px;background:var(--bg)}
 .influencer-view-card span{display:block;margin-top:5px;font-size:10px;color:var(--muted)}
-.influencer-pack-controls{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--background)}
+.influencer-pack-controls{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .influencer-pack-controls>div{display:flex;flex-direction:column;gap:5px}
 .influencer-pack-controls small{font-size:11px;color:var(--muted);line-height:1.4}
 .influencer-pack-controls button{flex-shrink:0}
