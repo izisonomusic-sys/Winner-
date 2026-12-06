@@ -33,3 +33,8 @@ The server reads the country calling code and phone-format information from SasP
 - Credits and subscriptions are fulfilled only after server-side verification returns `SUCCESS` and the expected amount/currency matches.
 - No real payment should be initiated during deployment verification.
 - The public SasPay website lists country-level examples, but WINNER uses the merchant's own `/pricing/my-rates/` response as the source of truth; public availability does not mean that a method is enabled for this merchant.
+
+
+## Coordonnées client et environnement de production
+
+Le formulaire WINNER collecte une adresse email obligatoire pour les achats de crédits comme pour les abonnements. L'Edge Function transmet cette adresse dans `customer.email` avec le nom et le téléphone. Les demandes de paiement en production doivent utiliser une clé serveur `sk_live_` et l'hôte `https://api.saspay.me/api/v1`. Une clé `sk_test_` ne doit jamais être présentée comme un paiement réel. Aucun paiement n'est déclenché par le déploiement.
