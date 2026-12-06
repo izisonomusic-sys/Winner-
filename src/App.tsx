@@ -161,13 +161,13 @@ function App(){
 
   const startSasPayPayment=async(payload:{purpose:'credit_purchase'|'subscription';credits?:number;plan_id?:string;customer_name?:string;customer_email?:string})=>{
     if(!supabase||!session){openAuth('login');return;}
-    const phone=paymentPhone.trim().replace(/[\\s().-]/g,'');
+    const phone=paymentPhone.trim().replace(/[\s().-]/g,'');
     const callingCodes:Record<string,string>={TG:'228',BJ:'229',CI:'225',SN:'221',BF:'226',CM:'237'};
     const localLengths:Record<string,number>={TG:8,BJ:8,CI:10,SN:9,BF:8,CM:9};
     const dial=callingCodes[paymentCountry]||'';
-    const digits=phone.replace(/\\D/g,'');
+    const digits=phone.replace(/\D/g,'');
     const local=digits.startsWith(dial)?digits.slice(dial.length):digits;
-    if(!dial||local.length!==localLengths[paymentCountry]||!/^\\d+$/.test(local)){setNotice('Entre un numéro valide pour le pays sélectionné ('+'+'+dial+').');return;}
+    if(!dial||local.length!==localLengths[paymentCountry]||!/^\d+$/.test(local)){setNotice('Entre un numéro valide pour le pays sélectionné ('+'+'+dial+').');return;}
     const normalizedPhone='+'+dial+local;
     setPaymentBusy(true);
     try{
