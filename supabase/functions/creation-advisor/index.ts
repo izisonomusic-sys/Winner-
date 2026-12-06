@@ -59,15 +59,33 @@ Deno.serve(async (req: Request) => {
   const catalog = (models || []).flatMap((model: any) => {
     const provider: any = providerById.get(model.provider_id);
     if (!provider) return [];
-    const modelPrices = (priceByModel.get(model.id) || []).slice(0, 6).map((p: any) => ({
-      resolution: p.resolution,
-      customer_price_xof: p.customer_price_minor,
-      provider_cost_xof: p.provider_cost_minor,
-      operating_cost_xof: p.operational_cost_minor,
-      target_margin_xof: p.target_margin_minor,
-      unit: p.unit,
-      unit_quantity: p.unit_quantity,
-    }));
+    const modelPrices = (priceByModel.get(model.id) || []).slice(0, 6).map((p: any) => {
+      const estimate = (duration: number) => {
+        let base = Number(p.provider_cost_minor || 0);
+        const quantity = Math.max(0.0001, Number(p.unit_quantity || 1));
+        if (p.unit === "second") base = base * duration / quantity;
+        else if (p.unit === "30_seconds") base = base * Math.ceil(Math.max(1, duration) / 30) / quantity;
+        else if (p.unit === "100_characters") base = base * Math.ceil(Math.max(1, duration) / 100) / quantity;
+        else base = base / quantity;
+        const reserve = Number(p.reserve_percent || 0);
+        const operational = Number(p.operational_cost_minor || 0);
+        const margin = Number(p.target_margin_minor || 0);
+        const fee = Number(p.payment_fee_percent || 0);
+        const total = (base * (1 + reserve / 100) + operational + margin) / Math.max(0.01, 1 - fee / 100);
+        const price = Math.ceil(total / 50) * 50;
+        return { price_xof: price, credits: Math.ceil(price / 50) };
+      };
+      const max = Number(model.capabilities?.max_duration_seconds || (model.modality === "music" ? 300 : 30));
+      const durations = model.modality === "video" ? [5, 10, 15, 30].filter((d) => d <= max)
+        : model.modality === "music" ? [30, 60, 120, 180, 240, 300].filter((d) => d <= max)
+        : model.modality === "audio" ? [1000] : [1];
+      return {
+        resolution: p.resolution,
+        unit: p.unit,
+        unit_quantity: p.unit_quantity,
+        estimates: durations.map((seconds) => ({ duration_seconds: seconds, ...estimate(seconds) })),
+      };
+    });
     return [{
       model: model.name,
       model_code: model.code,
@@ -82,7 +100,7 @@ Deno.serve(async (req: Request) => {
 
   const systemPrompt = `Tu es le conseiller de création de WINNER, une plateforme africaine de génération IA. Tu réponds en français, clairement, chaleureusement et sans inventer.
 Ta mission : comprendre le résultat recherché, poser UNE question ciblée si une information essentielle manque, puis recommander le meilleur modèle actif du catalogue fourni en équilibrant qualité, prix, durée, résolution, références nécessaires et abonnement requis.
-Tu dois comparer au moins une option économique et une option qualité lorsque le catalogue le permet. Cite le fournisseur et le nom exact du modèle, explique pourquoi, donne le coût indicatif en FCFA et en crédits (1 crédit = 50 FCFA), les durées/résolutions réellement permises par ses capacités, ainsi que les limites importantes. Les tarifs listés sont les tarifs clients indicatifs par unité : interprète unit et unit_quantity avec prudence, ne calcule pas un total si l'unité ou la durée ne le permet pas.
+Tu dois comparer au moins une option économique et une option qualité lorsque le catalogue le permet. Cite le fournisseur et le nom exact du modèle, explique pourquoi, donne les estimations exactes issues des règles tarifaires actives en FCFA et en crédits (1 crédit = 50 FCFA), les durées/résolutions réellement permises par ses capacités, ainsi que les limites importantes. Les tarifs listés sont les tarifs clients indicatifs par unité : interprète unit et unit_quantity avec prudence, ne calcule pas un total si l'unité ou la durée ne le permet pas.
 Ne recommande jamais un modèle inactif ou absent du catalogue. Ne prétends pas qu'un modèle sait produire 60 secondes en un seul clip si max_duration_seconds est inférieur. Pour un film dramatique, explique comment construire plusieurs scènes cohérentes, et distingue génération d'un clip et assemblage final. Ne promets pas de fonctionnalité non confirmée.
 Si aucune option ne correspond, dis-le honnêtement et propose la meilleure alternative disponible.
 Catalogue actif à utiliser exclusivement :
