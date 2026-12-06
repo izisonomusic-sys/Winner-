@@ -1,0 +1,1 @@
+-- Influencer studio price: 4 credits (200 XOF) for each generated image.
