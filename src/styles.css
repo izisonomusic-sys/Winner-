@@ -461,3 +461,32 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 @media(max-width:560px){.influencer-studio-intro,.influencer-create-panel,.influencer-library-panel{padding:16px}.influencer-pack-controls{align-items:stretch;flex-direction:column}.influencer-pack-controls button{width:100%;justify-content:center}.influencer-reuse-actions button{flex:1 1 100%}}
 
 .influencer-model-meta{display:block;margin:2px 0 5px;color:var(--muted);font-size:11px}
+
+
+/* Subtle compact sizing for creation controls and AI influencer studio */
+.studio-form{padding:19px}
+.studio-form label{font-size:10.5px;gap:7px;margin-bottom:14px}
+.studio-form textarea,.studio-form select,.studio-form input{padding:11px 12px;font-size:12px;border-radius:9px}
+.studio-form textarea{min-height:104px}
+.studio-form .upload-zone{padding:17px}
+.studio-form .generate-btn{padding:12px 16px;font-size:12.5px}
+.influencer-studio-page{gap:18px}
+.influencer-studio-intro{padding:23px}
+.influencer-studio-intro h2{font-size:clamp(22px,2.8vw,31px)}
+.influencer-create-panel,.influencer-library-panel{padding:19px}
+.influencer-create-panel h3,.influencer-library-heading h3{font-size:19px;margin-bottom:15px}
+.influencer-create-panel>label{font-size:12px;gap:6px;margin:11px 0}
+.influencer-create-panel input,.influencer-create-panel select,.influencer-create-panel textarea{padding:10px 11px;font-size:12px;border-radius:9px}
+.influencer-create-panel textarea{min-height:104px}
+.influencer-assistant{padding:11px;gap:7px}
+.influencer-assistant label{font-size:11px}
+.influencer-assistant input{padding:9px 10px}
+.influencer-price-line{font-size:12px;padding:12px 0}
+.influencer-generate-button,.influencer-pack-controls button,.influencer-reuse-actions button{padding:11px 14px;font-size:12px}
+.influencer-error{font-size:12px;padding:9px 11px}
+.influencer-character-card{padding:7px}
+.influencer-pack-controls{padding:12px}
+@media(max-width:560px){
+  .influencer-studio-intro,.influencer-create-panel,.influencer-library-panel{padding:14px}
+  .studio-form{padding:14px}
+}
