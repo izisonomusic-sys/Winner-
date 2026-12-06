@@ -79,8 +79,9 @@ begin
   end if;
 
   if v_modality = 'image' and coalesce((p_parameters->>'influencer_studio')::boolean, false) then
-    -- Special WINNER influencer studio price: 4 credits = 200 XOF per generated image.
-    v_total := 200;
+    -- Influencer studio: exact provider cost plus 150 XOF gross margin per image.
+    -- v_base already normalizes provider pricing by its configured unit_quantity.
+    v_total := v_base + 150;
   elsif v_modality = 'video' then
     if v_generation_type = 'ad' then
       v_margin := v_duration * 100; -- 500 XOF per 5 seconds, proportional
