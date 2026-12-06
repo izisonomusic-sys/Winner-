@@ -295,7 +295,7 @@ function App(){
 
 
 function InfluencerStudio({credits,providers,models,planCode,setNotice,onCreditsChanged,onNavigate}:{credits:number;providers:Provider[];models:Model[];planCode:string;setNotice:(s:string)=>void;onCreditsChanged:()=>Promise<void>;onNavigate:(page:'ad'|'video'|'image'|'music')=>void}){
-  type SavedInfluencer={id:string;name:string;description:string|null;image_path:string;created_at:string;created_by_model_id?:string|null;provider_id?:string|null;signedUrl?:string;assets?:any[]};
+  type SavedInfluencer={id:string;name:string;description:string|null;image_path:string;created_at:string;created_by_model_id?:string|null;provider_id?:string|null;reference_prompt?:string|null;signedUrl?:string;assets?:any[]};
   const [items,setItems]=useState<SavedInfluencer[]>([]);
   const [selectedId,setSelectedId]=useState('');
   const [name,setName]=useState('');
@@ -593,7 +593,7 @@ function Studio({kind,title,credits,providers,models,planCode,planFeatures,setNo
   useEffect(()=>{if(!providerId&&providerOptions[0])setProviderId(providerOptions[0].id);},[providerId,providerOptions]);
   useEffect(()=>{if(!['video','image','ad'].includes(kind)||!supabase)return;let alive=true;(async()=>{const {data:{user}}=await supabase!.auth.getUser();if(!user)return;const {data}=await supabase!.from('ai_influencers').select('id,name,description,image_path,created_at').eq('user_id',user.id).order('created_at',{ascending:false});const rows=await Promise.all((data||[]).map(async item=>{const {data:link}=await supabase!.storage.from('winner-creations').createSignedUrl(item.image_path,3600);return {...item,signedUrl:link?.signedUrl};}));if(alive)setInfluencers(rows);})();return()=>{alive=false;};},[kind]);
   useEffect(()=>{const first=eligible.find(m=>m.provider_id===providerId);setModelId(first?.id||'');setQuote(null);},[providerId,eligible]);
-  useEffect(()=>{if(selectedModel?.code==='higgsfield_ai_influencer')setSaveAsInfluencer(true);},[selectedModel?.id]);
+  
   useEffect(()=>{if(!selectedModel||!supabase){setQuote(null);return;}let alive=true;setQuoteBusy(true);setQuoteError('');const hasImageResolutions=Array.isArray(selectedModel.capabilities?.resolutions)&&(selectedModel.capabilities?.resolutions as string[]).length>0;const hasVideoResolutions=Array.isArray(selectedModel.capabilities?.resolutions)&&(selectedModel.capabilities?.resolutions as string[]).length>0;const quoteResolution=(modality==='video'&&hasVideoResolutions)||(modality==='image'&&hasImageResolutions)?resolution:'any';supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:modality==='audio'?Math.max(1,prompt.length):(modality==='video'||modality==='music')?duration:1,p_resolution:quoteResolution,p_parameters:{generation_type:kind}}).then(({data,error})=>{if(!alive)return;const row=Array.isArray(data)?data[0]:data;if(error||!row){setQuote(null);setQuoteError('Tarif non configuré pour ce modèle.');}else setQuote({price_minor:Number(row.price_minor),credits:Number(row.credits)});setQuoteBusy(false);});return()=>{alive=false;};},[selectedModel,duration,resolution,modality,prompt.length,kind]);
   useEffect(()=>{const max=Number(selectedModel?.capabilities?.max_duration_seconds||300);if(modality==='music'&&duration>max)setDuration(max);},[selectedModel?.id,modality]);
   const availableModels=eligible.filter(m=>m.provider_id===providerId);
