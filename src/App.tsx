@@ -363,7 +363,7 @@ function InfluencerStudio({credits,providers,models,planCode,setNotice,onCredits
   useEffect(()=>{
     if(!selectedModel||!supabase){setQuoteCredits(0);return;}
     let alive=true;setQuoteBusy(true);
-    supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:1,p_resolution:'any',p_parameters:{generation_type:'image'}}).then(({data,error:quoteError})=>{
+    supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:1,p_resolution:'any',p_parameters:{generation_type:'image',influencer_studio:true}}).then(({data,error:quoteError})=>{
       if(!alive)return;
       const row=Array.isArray(data)?data[0]:data;
       setQuoteCredits(!quoteError&&row?Number(row.credits||0):0);
@@ -375,7 +375,7 @@ function InfluencerStudio({credits,providers,models,planCode,setNotice,onCredits
     if(!supabase||!selectedModel)throw new Error('Sélectionnez un modèle d’image disponible.');
     const {data:{user}}=await supabase.auth.getUser();
     if(!user)throw new Error('Reconnectez-vous pour créer une influenceuse IA.');
-    const {data:quoteData,error:quoteError}=await supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:1,p_resolution:'any',p_parameters:{generation_type:'image'}});
+    const {data:quoteData,error:quoteError}=await supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:1,p_resolution:'any',p_parameters:{generation_type:'image',influencer_studio:true}});
     const quote=Array.isArray(quoteData)?quoteData[0]:quoteData;
     if(quoteError||!quote)throw new Error('Le tarif de ce modèle n’est pas configuré.');
     if(credits<Number(quote.credits))throw new Error('Crédits insuffisants : '+Number(quote.credits)+' nécessaires pour cette image.');
@@ -388,7 +388,7 @@ function InfluencerStudio({credits,providers,models,planCode,setNotice,onCredits
     }
     const {data:started,error:startError}=await supabase.functions.invoke('generation-start',{body:{
       model_id:selectedModel.id,prompt:textPrompt,duration_seconds:1,resolution:'any',aspect_ratio:String(selectedModel.capabilities?.fixed_aspect_ratio||'9:16'),
-      idempotency_key:crypto.randomUUID(),parameters,generation_type:'image'
+      idempotency_key:crypto.randomUUID(),parameters,generation_type:'image',pricing_context:'influencer_studio'
     }});
     if(startError||started?.error||!started?.job_id)throw new Error(started?.message||started?.error||startError?.message||'Impossible de lancer la génération.');
     for(let attempt=0;attempt<90;attempt++){
