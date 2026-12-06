@@ -24,13 +24,15 @@ Deno.serve(async(req:Request)=>{
  const path=String(model.api_provider_model||"");
  if(!path||path.startsWith("/")||path.includes(".."))return reply({error:"MODEL_API_PATH_NOT_CONFIGURED",model:model.name},409);
  const duration=Number(body.duration_seconds||1),resolution=String(body.resolution||"any");
+ const generationType=String(body.generation_type||model.modality);
+ if(generationType==="ad"&&(model.modality!=="video"||!(model.capabilities?.supports_image_reference||model.capabilities?.supports_reference_media)))return reply({error:"AD_MODEL_NOT_SUPPORTED",message:"Ce modèle ne prend pas en charge la création publicitaire."},400);
  const parameters=body.parameters&&typeof body.parameters==="object"?body.parameters:{};
  const maxClip=Number(model.capabilities?.max_duration_seconds||30);
  const requiresSegmentation=model.modality==="video"&&duration>maxClip;
  if(model.capabilities?.requires_video_reference&&!parameters.video_url)return reply({error:"VIDEO_REFERENCE_REQUIRED",message:"Ce modèle nécessite une vidéo de référence. Ajoutez une vidéo avant de lancer la création."},400);
  const {data:reservation,error:reserveError}=await userClient.rpc("reserve_generation_credits",{
   p_model_id:modelId,p_duration_seconds:duration,p_resolution:resolution,p_prompt:prompt,
-  p_parameters:{...parameters,aspect_ratio:String(body.aspect_ratio||"9:16")},
+  p_parameters:{...parameters,aspect_ratio:String(body.aspect_ratio||"9:16"),generation_type:generationType},
   p_idempotency_key:idem
  });
  if(reserveError)return reply({error:"RESERVATION_REJECTED",message:reserveError.message},400);
