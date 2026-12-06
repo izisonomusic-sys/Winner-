@@ -24,6 +24,8 @@ Deno.serve(async(req:Request)=>{
  const path=String(model.api_provider_model||"");
  if(!path||path.startsWith("/")||path.includes(".."))return reply({error:"MODEL_API_PATH_NOT_CONFIGURED",model:model.name},409);
  const duration=Number(body.duration_seconds||1),resolution=String(body.resolution||"any");
+ const declaredResolutions=Array.isArray(model.capabilities?.resolutions)?model.capabilities.resolutions.filter((value:any)=>typeof value==="string"&&value.trim()):[];
+ if(model.modality==="video"&&declaredResolutions.length&&(!declaredResolutions.includes(resolution)||resolution==="any"))return reply({error:"MODEL_RESOLUTION_UNSUPPORTED",message:"La résolution sélectionnée n’est pas disponible pour ce modèle."},400);
  const generationType=String(body.generation_type||model.modality);
  if(generationType==="ad"&&(model.modality!=="video"||!(model.capabilities?.supports_image_reference||model.capabilities?.supports_reference_media)))return reply({error:"AD_MODEL_NOT_SUPPORTED",message:"Ce modèle ne prend pas en charge la création publicitaire."},400);
  const parameters=body.parameters&&typeof body.parameters==="object"?body.parameters:{};
@@ -199,7 +201,7 @@ Deno.serve(async(req:Request)=>{
   providerBody={video_url:String(parameters.video_url),preset_id:presetId,image_urls:Array.isArray(parameters.image_urls)?parameters.image_urls:[],prompt,resolution};
  }else{
   providerBody=provider.code==="higgsfield"
-  ?{prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
+  ?{prompt,duration,...(resolution!=="any"?{resolution}:{}),aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
   :model.modality==="music"
     ?(path.includes("ace-step")
       ?{tags:String(parameters.tags||prompt),lyrics:String(parameters.lyrics||""),duration,...parameters}
@@ -209,10 +211,10 @@ Deno.serve(async(req:Request)=>{
           ?{prompt,lyrics_prompt:String(parameters.lyrics_prompt||parameters.lyrics||""),...parameters}
           :{prompt,duration,...parameters})
     :model.modality==="video"
-      ?{prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
+      ?{prompt,duration,...(resolution!=="any"?{resolution}:{}),aspect_ratio:String(body.aspect_ratio||"9:16"),...parameters}
       :{prompt,...parameters};
  }
- if(provider.code==="eroq")providerBody=model.modality==="image"?{model:path,prompt,n:1,response_format:"url",...parameters}:model.modality==="music"?{model:path,prompt,seconds:Math.min(240,Math.max(30,duration)),n:1,...parameters}:{model:path,prompt,seconds:duration,resolution,aspect:String(body.aspect_ratio||"9:16"),...parameters};
+ if(provider.code==="eroq")providerBody=model.modality==="image"?{model:path,prompt,n:1,response_format:"url",...parameters}:model.modality==="music"?{model:path,prompt,seconds:Math.min(240,Math.max(30,duration)),n:1,...parameters}:{model:path,prompt,seconds:duration,...(resolution!=="any"?{resolution}:{}),aspect:String(body.aspect_ratio||"9:16"),...parameters};
  if(provider.code==="alexya"){
   try{
    const uploadInput=async(raw:string,kind:string):Promise<string>=>{
@@ -249,15 +251,15 @@ Deno.serve(async(req:Request)=>{
     const images:string[]=[];for(const raw of imageInputs)images.push(await uploadInput(raw,"seedance_image"));
     const videos:string[]=[];for(const raw of videoInputs)videos.push(await uploadInput(raw,"seedance_video"));
     const audios:string[]=[];for(const raw of audioInputs)audios.push(await uploadInput(raw,"seedance_audio"));
-    providerBody={prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"9:16"),generate_audio:parameters.generate_audio!==false,...(images.length?{reference_image_urls:images}:{}),...(videos.length?{reference_video_urls:videos}:{}),...(audios.length?{reference_audio_urls:audios}:{})};
+    providerBody={prompt,duration,...(resolution!=="any"?{resolution}:{}),aspect_ratio:String(body.aspect_ratio||"9:16"),generate_audio:parameters.generate_audio!==false,...(images.length?{reference_image_urls:images}:{}),...(videos.length?{reference_video_urls:videos}:{}),...(audios.length?{reference_audio_urls:audios}:{})};
    }else if(path==="video/omni"){
     const images:string[]=[];for(const raw of imageInputs)images.push(await uploadInput(raw,"omni_image"));
     const videos:string[]=[];for(const raw of videoInputs)videos.push(await uploadInput(raw,"omni_video"));
-    providerBody={prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"16:9"),...(images.length?{reference_image_urls:images}:{}),...(videos[0]?{reference_video_url:videos[0]}:{})};
+    providerBody={prompt,duration,...(resolution!=="any"?{resolution}:{}),aspect_ratio:String(body.aspect_ratio||"16:9"),...(images.length?{reference_image_urls:images}:{}),...(videos[0]?{reference_video_url:videos[0]}:{})};
    }else if(path==="video/nova"){
     const images:string[]=[];for(const raw of imageInputs)images.push(await uploadInput(raw,"nova_image"));
     const videos:string[]=[];for(const raw of videoInputs)videos.push(await uploadInput(raw,"nova_video"));
-    providerBody={prompt,duration,resolution,aspect_ratio:String(body.aspect_ratio||"16:9"),...(images.length?{reference_image_urls:images}:{}),...(videos.length?{reference_video_urls:videos}:{})};
+    providerBody={prompt,duration,...(resolution!=="any"?{resolution}:{}),aspect_ratio:String(body.aspect_ratio||"16:9"),...(images.length?{reference_image_urls:images}:{}),...(videos.length?{reference_video_urls:videos}:{})};
    }else if(path==="video/replace"){
     if(!videoInputs.length||!imageInputs.length)throw new Error("Alexya Replace exige une vidéo source et une photo du personnage.");
     const images:string[]=[];for(const raw of imageInputs.slice(0,4))images.push(await uploadInput(raw,"replace_image"));
