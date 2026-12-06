@@ -1,41 +1,35 @@
-# SasPay multi-country configuration for WINNER
+# SasPay dynamic merchant catalogue in WINNER
 
-The Edge Functions keep all SasPay credentials server-side. Never put these values in the frontend or commit them to Git.
+SasPay credentials remain server-side in Supabase Edge Function secrets. Never place them in the browser or commit them to Git.
 
-## Required existing secrets
+## Required secrets
 
-- `SASPAY_API_KEY`
-- `SASPAY_WEBHOOK_SECRET`
-- `SASPAY_BASE_URL` (optional; test keys default to the SasPay sandbox host, live keys default to production)
-- Existing Togo network codes: `SASPAY_NETWORK_TG_MTN`, `SASPAY_NETWORK_TG_MOOV`
+- `SASPAY_API_KEY`: merchant API key.
+- `SASPAY_WEBHOOK_SECRET`: webhook signature secret.
+- `SASPAY_BASE_URL`: optional API base override. Sandbox calls must use the separate sandbox host; never send test requests to the production host.
 
-## Additional network secrets
+## Dynamic catalogue flow
 
-For each country/operator enabled on the WINNER merchant account, add the matching secret in Supabase Edge Function secrets. The value must be the exact network/provider code supplied by SasPay in the merchant's `/pricing/my-rates/` response or merchant dashboard. Do not guess these values.
+1. The authenticated WINNER frontend calls the Supabase Edge Function `saspay-catalog` whenever the selected country changes.
+2. The Edge Function calls SasPay `GET /countries/` and `GET /pricing/my-rates/` using the merchant API key.
+3. The function normalizes only the network codes actually returned by the merchant pricing response, including `otp_required`, `otp_instructions`, and currency metadata.
+4. It synchronizes the result into the server-only tables `public.saspay_countries` and `public.saspay_payment_methods`.
+5. The frontend receives only the available country/method labels and metadata. The exact network code is selected from the synchronized merchant catalogue.
+6. `saspay-create-payment` re-reads the selected country and network from those server-only tables. It does not trust a client-supplied network code and does not invent operator codes.
 
-| Country | Operator | Secret name |
-|---|---|---|
-| BJ | MTN MoMo | `SASPAY_NETWORK_BJ_MTN_MOMO` |
-| BJ | Moov Money | `SASPAY_NETWORK_BJ_MOOV_MONEY` |
-| BJ | Celtiis Cash | `SASPAY_NETWORK_BJ_CELTIIS_CASH` |
-| CI | Orange Money | `SASPAY_NETWORK_CI_ORANGE_MONEY` |
-| CI | MTN MoMo | `SASPAY_NETWORK_CI_MTN_MOMO` |
-| CI | Wave | `SASPAY_NETWORK_CI_WAVE` |
-| CI | Moov Money | `SASPAY_NETWORK_CI_MOOV_MONEY` |
-| SN | Orange Money | `SASPAY_NETWORK_SN_ORANGE_MONEY` |
-| SN | Wave | `SASPAY_NETWORK_SN_WAVE` |
-| SN | YAS | `SASPAY_NETWORK_SN_YAS` |
-| BF | Orange Money | `SASPAY_NETWORK_BF_ORANGE_MONEY` |
-| BF | Moov Money | `SASPAY_NETWORK_BF_MOOV_MONEY` |
-| CM | MTN MoMo | `SASPAY_NETWORK_CM_MTN_MOMO` |
-| CM | Orange Money | `SASPAY_NETWORK_CM_ORANGE_MONEY` |
+The two catalogue tables have RLS enabled and no access for `anon` or `authenticated`; only the Edge Functions' service role can read or write them.
 
-The catalog function only displays methods whose matching secret is configured. The create-payment function independently checks the same secret before sending a payment request.
+## OTP and hosted checkout
 
-## Important
+SasPay's `/pricing/my-rates/` metadata determines whether a network requires a pre-payment OTP and which instructions should be shown. WINNER asks for that OTP only when the selected merchant method requires it, and sends it to SasPay. The response's `checkout_url` is opened when provided; otherwise the user confirms the push on their phone.
 
-- Country selection and phone validation are implemented for TG (+228, 8 digits), BJ (+229, 8), CI (+225, 10), SN (+221, 9), BF (+226, 8), and CM (+237, 9).
-- Only countries and operators enabled for the merchant account should be configured.
-- Test keys must use the sandbox host. The Edge Functions block a test key paired with the production host.
-- Credit/subscription fulfillment remains server-side and occurs only after SasPay verification returns `SUCCESS` with the expected XOF amount.
-- Do not test by paying from a real wallet until the merchant's sandbox/live environment and network codes have been confirmed.
+## Country and phone validation
+
+The server reads the country calling code and phone-format information from SasPay's country catalogue where supplied. Known West African country calling codes and lengths are only fallbacks for those country entries when the provider response omits the format fields. The server rejects countries or networks that are absent from the current merchant catalogue.
+
+## Payment safety
+
+- The server creates a pending transaction before requesting payment and sends an idempotency key.
+- Credits and subscriptions are fulfilled only after server-side verification returns `SUCCESS` and the expected amount/currency matches.
+- No real payment should be initiated during deployment verification.
+- The public SasPay website lists country-level examples, but WINNER uses the merchant's own `/pricing/my-rates/` response as the source of truth; public availability does not mean that a method is enabled for this merchant.
