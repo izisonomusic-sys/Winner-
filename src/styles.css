@@ -459,3 +459,5 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 .influencer-reuse-actions button{flex:1}
 @media(max-width:900px){.influencer-studio-layout{grid-template-columns:1fr}}
 @media(max-width:560px){.influencer-studio-intro,.influencer-create-panel,.influencer-library-panel{padding:16px}.influencer-pack-controls{align-items:stretch;flex-direction:column}.influencer-pack-controls button{width:100%;justify-content:center}.influencer-reuse-actions button{flex:1 1 100%}}
+
+.influencer-model-meta{display:block;margin:2px 0 5px;color:var(--muted);font-size:11px}
