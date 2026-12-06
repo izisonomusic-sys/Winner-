@@ -100,7 +100,7 @@ function App(){
     return()=>{active=false;};
   },[session]);
 
-  useEffect(()=>{if(!session||!supabase)return;let active=true;setPaymentCatalogLoading(true);setPaymentCatalogError('');supabase.functions.invoke('saspay-catalog',{body:{country:paymentCountry}}).then(({data,error})=>{if(!active)return;if(error||!data?.ok){setPaymentCatalogError(data?.message||error?.message||'Catalogue marchand SasPay indisponible.');return;}setPaymentCatalog(data);}).catch(e=>{if(active)setPaymentCatalogError(e instanceof Error?e.message:'Catalogue SasPay indisponible.');}).finally(()=>{if(active)setPaymentCatalogLoading(false);});return()=>{active=false;};},[session,paymentCountry]);
+  useEffect(()=>{if(!session||!supabase)return;let active=true;setPaymentCatalogLoading(true);setPaymentCatalogError('');supabase.functions.invoke('saspay-catalog',{body:{country:paymentCountry}}).then(({data,error})=>{if(!active)return;if(error||!data?.ok){setPaymentCatalogError(data?.message||error?.message||'Catalogue marchand SasPay indisponible.');return;}setPaymentCatalog(data);if(data.available_countries?.length&&!data.available_countries.some((c:any)=>c.code===paymentCountry)){setPaymentCountry(data.available_countries[0].code);setPaymentMethod('');setPaymentOtp('');}}).catch(e=>{if(active)setPaymentCatalogError(e instanceof Error?e.message:'Catalogue SasPay indisponible.');}).finally(()=>{if(active)setPaymentCatalogLoading(false);});return()=>{active=false;};},[session,paymentCountry]);
   useEffect(()=>{const id=window.setInterval(()=>setPromoIndex(i=>(i+1)%promoTexts.length),5000);return()=>window.clearInterval(id);},[]);
 
   useEffect(()=>{
