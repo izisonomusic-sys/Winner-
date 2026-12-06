@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -34,7 +34,7 @@ Deno.serve(async (req: Request) => {
   const messages = incoming
     .filter((m: any) => (m?.role === "user" || m?.role === "assistant") && typeof m?.content === "string")
     .slice(-6)
-    .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, 1200) }));
+    .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, 700) }));
   if (!messages.length || !messages.some((m: any) => m.role === "user")) {
     return reply({ ok: false, message: "Écrivez d'abord ce que vous souhaitez créer." }, 400);
   }
@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
   });
 
   // Keep the prompt safely below Eroq's 16,000-character context cap.
-  while (catalog.length > 3 && JSON.stringify(catalog).length > 10000) catalog.pop();
+  while (catalog.length > 3 && JSON.stringify(catalog).length > 8500) catalog.pop();
 
   const systemPrompt = `Tu es le conseiller de création de WINNER, une plateforme africaine de génération IA. Tu réponds en français, clairement, chaleureusement et sans inventer.
 Ta mission : comprendre le résultat recherché, poser UNE question ciblée si une information essentielle manque, puis recommander le meilleur modèle actif du catalogue fourni selon la qualité, le prix, la durée, la résolution, les références nécessaires et l'abonnement.
