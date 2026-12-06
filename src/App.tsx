@@ -387,7 +387,7 @@ function InfluencerStudio({credits,providers,models,planCode,setNotice,onCredits
       parameters.image_urls=[referenceUrl];
     }
     const {data:started,error:startError}=await supabase.functions.invoke('generation-start',{body:{
-      model_id:selectedModel.id,prompt:textPrompt,duration_seconds:1,resolution:'any',aspect_ratio:'9:16',
+      model_id:selectedModel.id,prompt:textPrompt,duration_seconds:1,resolution:'any',aspect_ratio:String(selectedModel.capabilities?.fixed_aspect_ratio||'9:16'),
       idempotency_key:crypto.randomUUID(),parameters,generation_type:'image'
     }});
     if(startError||started?.error||!started?.job_id)throw new Error(started?.message||started?.error||startError?.message||'Impossible de lancer la génération.');
