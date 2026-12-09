@@ -361,14 +361,21 @@ function InfluencerStudio({credits,providers,models,planCode,setNotice,onCredits
     }
   },[providerId,availableModels,modelId]);
   useEffect(()=>{
-    if(!selectedModel||!supabase){setQuoteCredits(0);return;}
+    if(!selectedModel||!supabase){setQuoteCredits(0);setQuoteBusy(false);return;}
     let alive=true;setQuoteBusy(true);
-    supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:1,p_resolution:'any',p_parameters:{generation_type:'image',influencer_studio:true}}).then(({data,error:quoteError})=>{
-      if(!alive)return;
-      const row=Array.isArray(data)?data[0]:data;
-      setQuoteCredits(!quoteError&&row?Number(row.credits||0):0);
-      setQuoteBusy(false);
-    });
+    supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:1,p_resolution:'any',p_parameters:{generation_type:'image',influencer_studio:true}})
+      .then(({data,error:quoteError})=>{
+        if(!alive)return;
+        const row=Array.isArray(data)?data[0]:data;
+        setQuoteCredits(!quoteError&&row?Number(row.credits||0):0);
+        setQuoteBusy(false);
+      })
+      .catch((error)=>{
+        if(!alive)return;
+        console.error('Influencer Studio pricing failed:',error);
+        setQuoteCredits(0);
+        setQuoteBusy(false);
+      });
     return()=>{alive=false;};
   },[selectedModel?.id]);
   const runGeneration=async(textPrompt:string,referenceUrl?:string)=>{
@@ -594,7 +601,7 @@ function Studio({kind,title,credits,providers,models,planCode,planFeatures,setNo
   useEffect(()=>{if(!['video','image','ad'].includes(kind)||!supabase)return;let alive=true;(async()=>{const {data:{user}}=await supabase!.auth.getUser();if(!user)return;const {data}=await supabase!.from('ai_influencers').select('id,name,description,image_path,created_at').eq('user_id',user.id).order('created_at',{ascending:false});const rows=await Promise.all((data||[]).map(async item=>{const {data:link}=await supabase!.storage.from('winner-creations').createSignedUrl(item.image_path,3600);return {...item,signedUrl:link?.signedUrl};}));if(alive)setInfluencers(rows);})();return()=>{alive=false;};},[kind]);
   useEffect(()=>{const first=eligible.find(m=>m.provider_id===providerId);setModelId(first?.id||'');setQuote(null);},[providerId,eligible]);
   
-  useEffect(()=>{if(!selectedModel||!supabase){setQuote(null);return;}let alive=true;setQuoteBusy(true);setQuoteError('');const declaredResolutions=Array.isArray(selectedModel.capabilities?.resolutions)?selectedModel.capabilities.resolutions as string[]:[];const quoteResolution=modality==='video'&&declaredResolutions.length?(declaredResolutions.includes(resolution)?resolution:declaredResolutions[0]):'any';supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:modality==='audio'?Math.max(1,prompt.length):(modality==='video'||modality==='music')?duration:1,p_resolution:quoteResolution,p_parameters:{generation_type:kind}}).then(({data,error})=>{if(!alive)return;const row=Array.isArray(data)?data[0]:data;setQuoteBusy(false);if(error||!row){setQuote(null);setQuoteError('Tarif non configuré pour ce modèle.');}else setQuote({price_minor:Number(row.price_minor),credits:Number(row.credits)});});return()=>{alive=false;};},[selectedModel,duration,resolution,modality,prompt.length,kind]);
+  useEffect(()=>{if(!selectedModel||!supabase){setQuote(null);setQuoteBusy(false);setQuoteError('');return;}let alive=true;setQuoteBusy(true);setQuoteError('');const declaredResolutions=Array.isArray(selectedModel.capabilities?.resolutions)?selectedModel.capabilities.resolutions as string[]:[];const quoteResolution=modality==='video'&&declaredResolutions.length?(declaredResolutions.includes(resolution)?resolution:declaredResolutions[0]):'any';supabase.rpc('quote_generation_credits',{p_model_id:selectedModel.id,p_duration_seconds:modality==='audio'?Math.max(1,prompt.length):(modality==='video'||modality==='music')?duration:1,p_resolution:quoteResolution,p_parameters:{generation_type:kind}}).then(({data,error})=>{if(!alive)return;const row=Array.isArray(data)?data[0]:data;setQuoteBusy(false);if(error||!row){setQuote(null);setQuoteError('Tarif non configuré pour ce modèle.');}else setQuote({price_minor:Number(row.price_minor),credits:Number(row.credits)});}).catch((error)=>{if(!alive)return;console.error('Generation pricing failed:',error);setQuote(null);setQuoteBusy(false);setQuoteError('Impossible de récupérer le tarif. Réessayez.');});return()=>{alive=false;};},[selectedModel,duration,resolution,modality,prompt.length,kind]);
   useEffect(()=>{const max=Number(selectedModel?.capabilities?.max_duration_seconds||300);if(modality==='music'&&duration>max)setDuration(max);},[selectedModel?.id,modality]);
   const availableModels=eligible.filter(m=>m.provider_id===providerId);
   const planVideoLimit=Number(planFeatures.max_video_duration_seconds||30);
