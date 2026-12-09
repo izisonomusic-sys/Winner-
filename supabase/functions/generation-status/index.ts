@@ -2,11 +2,15 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
-function findMediaUrl(value:any):string|null{
- if(!value||typeof value!=="object")return null;
- const priority=["video_url","image_url","audio_url","output_url","url"];
- for(const key of priority){const v=value[key];if(typeof v==="string"&&v.startsWith("https://"))return v;}
- for(const [key,v] of Object.entries(value)){if(v&&typeof v==="object"){const found=findMediaUrl(v);if(found)return found;}}
+function findMediaUrl(value:any,depth=0):string|null{
+ if(depth>8||value==null)return null;
+ if(typeof value==="string")return value.startsWith("https://")?value:null;
+ if(Array.isArray(value)){for(const item of value){const found=findMediaUrl(item,depth+1);if(found)return found;}return null;}
+ if(typeof value!=="object")return null;
+ const priority=["video_url","image_url","audio_url","output_url","result_url","file_url","download_url","video","image","audio","images","videos","files","artifacts","media","output","result","data"];
+ for(const key of priority){if(value[key]!==undefined){const found=findMediaUrl(value[key],depth+1);if(found)return found;}}
+ if(typeof value.url==="string"&&value.url.startsWith("https://"))return value.url;
+ for(const [key,v] of Object.entries(value)){if(!priority.includes(key)&&key!=="url"){const found=findMediaUrl(v,depth+1);if(found)return found;}}
  return null;
 }
 function safeHttps(raw:string){try{const u=new URL(raw);if(u.protocol!=="https:"||["localhost","127.0.0.1","0.0.0.0","169.254.169.254"].includes(u.hostname))return null;return u;}catch{return null;}}
@@ -23,6 +27,19 @@ Deno.serve(async(req:Request)=>{
  const admin=createClient(url,service);
  const {data:job}=await admin.from("generation_jobs").select("id,user_id,model_id,status,parameters,error_code,error_message").eq("id",jobId).eq("user_id",user.id).maybeSingle();
  if(!job)return reply({error:"JOB_NOT_FOUND"},404);
+ const {data:existingAssets}=await admin.from("generation_assets").select("id,asset_type,bucket_id,object_path,mime_type,created_at").eq("generation_job_id",jobId);
+ if(existingAssets?.length){
+  let stored=false;
+  for(const asset of existingAssets){
+   const {data:file,error:fileError}=await admin.storage.from(asset.bucket_id||"winner-creations").download(asset.object_path);
+   if(!fileError&&file){stored=true;break;}
+  }
+  if(stored){
+   const {data:settled,error:settleError}=await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:true});
+   if(settleError)return reply({error:"CREDIT_SETTLEMENT_FAILED",message:settleError.message},500);
+   return reply({ok:true,status:"succeeded",assets:existingAssets,settlement:settled});
+  }
+ }
  if(["succeeded","refunded"].includes(job.status)){
   const {data:assets}=await admin.from("generation_assets").select("id,asset_type,bucket_id,object_path,mime_type,created_at").eq("generation_job_id",jobId);
   return reply({ok:true,status:job.status,error_code:job.error_code,error_message:job.error_message,assets:assets||[]});
@@ -84,9 +101,16 @@ Deno.serve(async(req:Request)=>{
  }
  const mediaUrl=findMediaUrl(result.output||result.result||result.data||result);
  const safeUrl=mediaUrl?safeHttps(mediaUrl):null;
- if(!safeUrl)return reply({ok:true,status:"completed_provider_upload_pending",message:"Le fournisseur a terminé, mais son URL de fichier n’est pas encore reconnue. Contactez le support avec l’identifiant de création."},202);
+ if(!safeUrl){
+  await admin.from("provider_jobs").update({status:"completed_upload_pending",response_metadata:result,last_polled_at:new Date().toISOString()}).eq("id",pj.id);
+  await admin.from("generation_jobs").update({error_code:"RESULT_URL_NOT_FOUND",error_message:"Le fournisseur a terminé, mais le lien du média est introuvable. Nouvelle vérification possible."}).eq("id",jobId);
+  return reply({ok:true,status:"completed_provider_upload_pending",message:"Le fournisseur a terminé, mais le média n’a pas encore pu être récupéré. Réessayez dans quelques instants."},202);
+ }
  const download=await fetch(safeUrl.toString());
- if(!download.ok)return reply({error:"OUTPUT_DOWNLOAD_FAILED"},502);
+ if(!download.ok){
+  await admin.from("provider_jobs").update({status:"completed_upload_pending",response_metadata:result,last_polled_at:new Date().toISOString()}).eq("id",pj.id);
+  return reply({error:"OUTPUT_DOWNLOAD_FAILED",retryable:true},502);
+ }
  const contentType=download.headers.get("content-type")|| (model?.modality==="video"?"video/mp4":model?.modality==="image"?"image/png":"audio/mpeg");
  const bytes=new Uint8Array(await download.arrayBuffer());
  if(bytes.byteLength>500*1024*1024)return reply({error:"OUTPUT_TOO_LARGE"},413);
