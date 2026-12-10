@@ -61,13 +61,12 @@ function App(){
   const [libraryBusy,setLibraryBusy]=useState(false);
   const [subscriptionConsentOpen,setSubscriptionConsentOpen]=useState(false);
   const [legalOpen,setLegalOpen]=useState(false);
-  const [promoIndex,setPromoIndex]=useState(0);
   const countryFlags:Record<string,string>={TG:'🇹🇬',BJ:'🇧🇯',CI:'🇨🇮',SN:'🇸🇳',BF:'🇧🇫',CM:'🇨🇲'};
   const countryNames:Record<string,string>={TG:'Togo',BJ:'Bénin',CI:'Côte d’Ivoire',SN:'Sénégal',BF:'Burkina Faso',CM:'Cameroun'};
   const paymentCountries=(paymentCatalog?.available_countries?.length?paymentCatalog.available_countries:[{code:'TG',name:'Togo'}]).map((c:any)=>({...c,name:countryNames[c.code]||c.name}));
   const currentPaymentMethods=paymentCatalog?.methods_by_country?.[paymentCountry]||[];
   const selectedPaymentMethod=currentPaymentMethods.find((m:any)=>m.alias===paymentMethod);
-  const promoTexts=['Créez vos vidéos avec tous les modèles IA grâce à notre plateforme.','Transformez vos idées en vidéos publicitaires prêtes pour les réseaux.','Choisissez votre IA, votre modèle et créez en quelques étapes.'];
+  const promoTexts=['Publicités vidéo prêtes pour vos réseaux sociaux','Création de vidéos avec plusieurs modèles IA','Images et affiches professionnelles en quelques clics','Influenceuses IA et contenus pour vos campagnes','Création de musiques et de voix IA','Bibliothèque privée pour retrouver vos créations','Un portefeuille unique pour gérer vos crédits'];
 
   useEffect(()=>{
     if(!supabase)return;
@@ -104,7 +103,6 @@ function App(){
   },[session]);
 
   useEffect(()=>{if(!session||!supabase)return;let active=true;setPaymentCatalogLoading(true);setPaymentCatalogError('');supabase.functions.invoke('saspay-catalog',{body:{country:paymentCountry}}).then(({data,error})=>{if(!active)return;if(error||!data?.ok){setPaymentCatalogError(data?.message||error?.message||'Catalogue marchand SasPay indisponible.');return;}setPaymentCatalog(data);if(data.available_countries?.length&&!data.available_countries.some((c:any)=>c.code===paymentCountry)){setPaymentCountry(data.available_countries[0].code);setPaymentMethod('');setPaymentOtp('');}}).catch(e=>{if(active)setPaymentCatalogError(e instanceof Error?e.message:'Catalogue SasPay indisponible.');}).finally(()=>{if(active)setPaymentCatalogLoading(false);});return()=>{active=false;};},[session,paymentCountry]);
-  useEffect(()=>{const id=window.setInterval(()=>setPromoIndex(i=>(i+1)%promoTexts.length),5000);return()=>window.clearInterval(id);},[]);
 
   useEffect(()=>{
     if(!session||!supabase)return;
@@ -268,7 +266,17 @@ function App(){
         <div className="dash-content">
           {page==='admin'&&isAdmin&&<AdminDashboard/>}{page==='admin'&&!isAdmin&&<div className="settings-card"><h2>Accès réservé</h2><p>Ce tableau de bord est réservé aux administrateurs WINNER.</p></div>}
           {page==='advisor'&&<CreationAdvisor onNavigate={(next)=>go(next)}/>}{page==='home'&&<><div className="welcome-banner"><div><span className="eyebrow">VOTRE ESPACE CRÉATIF</span><h2>Bonjour {userName} 👋<br/>Qu'allons-nous créer aujourd'hui ?</h2><p>Choisissez un studio pour commencer.</p><button className="btn-primary" onClick={()=>go('ad')}>Créer une publicité <ArrowRight size={16}/></button></div><div className="banner-symbol"><Sparkles size={88}/></div></div>
-            <div className="animated-promo"><div className="promo-image"><Clapperboard size={52}/><span>WINNER AI STUDIO</span></div><div className="promo-copy"><span className="eyebrow">VOTRE STUDIO DE CRÉATION</span><h2 key={promoIndex} className="promo-rotating-text">{promoTexts[promoIndex]}</h2><p>Un seul espace pour imaginer, produire et conserver vos contenus.</p></div></div>
+            <section className="home-brand-showcase" aria-label="Présentation des fonctionnalités WINNER">
+              <div className="home-brand-art"><img src="/winner-pwa-icon.webp" alt="Logo WINNER IA" loading="eager"/></div>
+              <div className="home-feature-marquee">
+                <button className="home-marquee-action" onClick={()=>go('ad')}>Créer maintenant <ArrowRight size={15}/></button>
+                <div className="home-marquee-window" aria-label="Fonctionnalités WINNER">
+                  <div className="home-marquee-track">
+                    {[0,1].map(copy=><div className="home-marquee-group" key={copy} aria-hidden={copy===1}>{promoTexts.map((item,index)=><span className="home-marquee-item" key={item}>{item}<i>✦</i></span>)}</div>)}
+                  </div>
+                </div>
+              </div>
+            </section>
             <div className="section-heading left"><h2>Que souhaitez-vous créer ?</h2><p>Choisissez votre espace de création.</p></div>
             <div className="quick-grid four-grid">
               <button onClick={()=>go('ad')}><Zap/><b>Créer une publicité</b><span>Vidéo promotionnelle</span><ArrowRight size={15}/></button>
