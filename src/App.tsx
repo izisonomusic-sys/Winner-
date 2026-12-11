@@ -173,10 +173,10 @@ function App(){
     const customerEmail=String(payload.customer_email||checkoutEmail||session.user.email||'').trim().toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)){setNotice('Entre une adresse email valide pour recevoir le reçu de paiement.');return;}
     if(paymentProvider==='paydunya_softpay'){
-      const phone=paymentPhone.trim().replace(/[\\s().-]/g,'');
-      const digits=phone.replace(/\\D/g,'');
+      const phone=paymentPhone.trim().replace(/[\s().-]/g,'');
+      const digits=phone.replace(/\D/g,'');
       const local=digits.startsWith('228')?digits.slice(3):digits;
-      if(!/^\\d{8}$/.test(local)){setNotice('Entre un numéro togolais valide à 8 chiffres.');return;}
+      if(!/^\d{8}$/.test(local)){setNotice('Entre un numéro togolais valide à 8 chiffres.');return;}
       if(!['t_money_togo','moov_togo'].includes(paymentMethod)){setNotice('Choisis T-Money ou Moov Togo pour le paiement de secours.');return;}
       setPaymentBusy(true);setNotice('Connexion à PayDunya SoftPay (secours)…');
       try{
