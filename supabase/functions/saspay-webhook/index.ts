@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const BASE = (Deno.env.get("SASPAY_BASE_URL") || "https://api.saspay.me/api/v1").replace(/\/+$/, "");
+function baseFor(key:string){if(!key.startsWith("sk_live_"))throw new Error("SASPAY_LIVE_KEY_REQUIRED");return "https://api.saspay.me/api/v1";}
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -34,8 +34,8 @@ function fmt(v: number) {
   return (n / 100n).toString() + "." + (n % 100n).toString().padStart(2, "0");
 }
 
-async function verify(admin: any, payment: any, key: string) {
-  const response = await fetch(BASE + "/payments/" + encodeURIComponent(payment.provider_reference) + "/verify/", {
+async function verify(admin: any, payment: any, key: string, base:string) {
+  const response = await fetch(base + "/payments/" + encodeURIComponent(payment.provider_reference) + "/verify/", {
     headers: { Authorization: "Bearer " + key }
   });
   const result = await response.json().catch(() => ({}));
@@ -51,8 +51,9 @@ async function verify(admin: any, payment: any, key: string) {
     return { status, fulfilled: false };
   }
   if (status !== "SUCCESS") throw new Error("SASPAY_UNKNOWN_STATUS");
+  const expectedCurrency = String(payment.currency || "XOF").toUpperCase();
   if (cents(data?.net_amount) !== cents(fmt(Number(payment.amount_minor))) ||
-      String(data?.currency || "").toUpperCase() !== "XOF") {
+      String(data?.currency || "").toUpperCase() !== expectedCurrency) {
     throw new Error("SASPAY_AMOUNT_OR_CURRENCY_MISMATCH");
   }
 
@@ -64,7 +65,7 @@ async function verify(admin: any, payment: any, key: string) {
       saspay_status: status,
       saspay_net_amount: String(data.net_amount),
       saspay_charged: data.charged == null ? null : String(data.charged),
-      saspay_currency: "XOF"
+      saspay_currency: expectedCurrency
     }
   }).eq("id", payment.id);
   if (error) throw error;
@@ -118,25 +119,49 @@ Deno.serve(async (req: Request) => {
     provider: "saspay",
     event_id: eventId,
     event_type: event,
-    payload: { event, data: { id: providerId } },
+    payload: { event, data: { id: providerId, winner_payment_id: String(data?.metadata?.winner_payment_id||"").slice(0,80), status: String(data?.status||""), error_code: String(data?.error_code||data?.code||data?.error?.code||"" ).slice(0,100), error_message: String(data?.error_message||data?.message||data?.reason||data?.error?.message||data?.error||"").slice(0,500), network: String(data?.network||""), country: String(data?.country||""), currency: String(data?.currency||"") } },
     received_at: new Date().toISOString()
-  }, { onConflict: "provider,event_id", ignoreDuplicates: true });
+  }, { onConflict: "provider,event_id" });
   if (logError) return reply({ error: "WEBHOOK_LOG_FAILED" }, 500);
 
-  if (event !== "transaction.success") {
+  if (event !== "transaction.success" && event !== "transaction.failed") {
     return reply({ ok: true, received: true, ignored: true });
   }
 
-  const { data: payment, error } = await admin.from("payment_transactions")
-    .select("*")
-    .eq("provider", "saspay_softpay")
-    .eq("provider_reference", providerId)
-    .maybeSingle();
-
-  if (error || !payment) return reply({ ok: true, received: true, ignored: true });
+  let payment: any = null;
+  const localPaymentId = String(data?.metadata?.winner_payment_id || "");
+  if (localPaymentId) {
+    const byLocalId = await admin.from("payment_transactions").select("*")
+      .eq("id", localPaymentId).eq("provider", "saspay_softpay").maybeSingle();
+    payment = byLocalId.data || null;
+  }
+  if (!payment) {
+    for (let attempt = 0; attempt < 8 && !payment; attempt++) {
+      const byReference = await admin.from("payment_transactions").select("*")
+        .eq("provider", "saspay_softpay").eq("provider_reference", providerId).maybeSingle();
+      payment = byReference.data || null;
+      if (!payment && attempt < 7) await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  }
+  if (!payment) {
+    await admin.from("payment_webhooks").update({ processing_error: "PAYMENT_REFERENCE_NOT_FOUND_AFTER_RETRY: " + providerId })
+      .eq("provider","saspay").eq("event_id",eventId);
+    return reply({ ok: true, received: true, ignored: true, reason: "PAYMENT_REFERENCE_NOT_FOUND" });
+  }
+  if (!payment.provider_reference) {
+    const { error: refError } = await admin.from("payment_transactions")
+      .update({ provider_reference: providerId }).eq("id", payment.id).is("provider_reference", null);
+    if (refError) throw refError;
+    payment.provider_reference = providerId;
+  } else if (payment.provider_reference !== providerId) {
+    await admin.from("payment_webhooks").update({ processing_error: "PROVIDER_REFERENCE_MISMATCH" })
+      .eq("provider","saspay").eq("event_id",eventId);
+    return reply({ error: "PROVIDER_REFERENCE_MISMATCH" }, 409);
+  }
 
   try {
-    const outcome = await verify(admin, payment, apiKey);
+    const base = baseFor(apiKey);
+    const outcome = await verify(admin, payment, apiKey, base);
     await admin.from("payment_webhooks").update({ processed_at: new Date().toISOString() })
       .eq("provider", "saspay").eq("event_id", eventId);
     return reply({ ok: true, received: true, ...outcome });
