@@ -13,6 +13,6 @@ Deno.serve(async(req:Request)=>{
  const token=String(callback?.invoice?.token||callback?.token||"");if(!token)return reply({error:"TOKEN_MISSING"},400);
  const url=Deno.env.get("SUPABASE_URL")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
- const {data:payment,error}=await admin.from("payment_transactions").select("*").eq("provider","paydunya").eq("provider_reference",token).maybeSingle();if(error||!payment)return reply({error:"PAYMENT_NOT_FOUND"},404);
+ const {data:payment,error}=await admin.from("payment_transactions").select("*").in("provider",["paydunya","paydunya_softpay"]).eq("provider_reference",token).maybeSingle();if(error||!payment)return reply({error:"PAYMENT_NOT_FOUND"},404);
  try{const invoice=await confirmInvoice(cfg,token);const result=await settle(admin,payment,invoice);return reply({ok:true,...result});}catch(e){console.error("[paydunya-webhook]",String(e));return reply({error:"CALLBACK_VERIFICATION_FAILED"},502);}
 });
