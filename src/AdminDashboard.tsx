@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, BarChart3, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, CreditCard, RefreshCw, Server, Users, Wallet, XCircle, Image as ImageIcon, Music2, Video, ShieldAlert } from 'lucide-react';
+import { Activity, BarChart3, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, CreditCard, RefreshCw, Server, Users, XCircle, ShieldAlert } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
 type DashboardData = {
