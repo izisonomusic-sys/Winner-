@@ -12,7 +12,7 @@ Deno.serve(async(req:Request)=>{
  const auth=req.headers.get("Authorization")||"",userClient=createClient(url,anon,{global:{headers:{Authorization:auth}}});const {data:{user},error:authError}=await userClient.auth.getUser();if(authError||!user)return reply({error:"AUTH_REQUIRED"},401);
  const body=await req.json().catch(()=>null),id=String(body?.payment_id||"");if(!id)return reply({error:"PAYMENT_ID_REQUIRED"},400);
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
- const {data:payment,error}=await admin.from("payment_transactions").select("*").eq("id",id).eq("user_id",user.id).eq("provider","paydunya").maybeSingle();if(error||!payment)return reply({error:"PAYMENT_NOT_FOUND"},404);
+ const {data:payment,error}=await admin.from("payment_transactions").select("*").eq("id",id).eq("user_id",user.id).in("provider",["paydunya","paydunya_softpay"]).maybeSingle();if(error||!payment)return reply({error:"PAYMENT_NOT_FOUND"},404);
  if(payment.status==="succeeded")return reply({ok:true,payment_id:id,status:"completed",fulfilled:true,already_fulfilled:true});
  try{const invoice=await confirmInvoice(cfg,String(payment.provider_reference||""));const result=await settle(admin,payment,invoice);return reply({ok:true,payment_id:id,...result});}catch(e){const msg=String(e);console.error("[paydunya-verify]",msg);return reply({error:"PAYDUNYA_VERIFY_FAILED",message:msg.includes("HASH")?"La signature PayDunya ne correspond pas.":msg.includes("AMOUNT")?"Le montant reçu ne correspond pas au montant attendu.":"Impossible de vérifier le paiement PayDunya."},502);}
 });
