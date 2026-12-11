@@ -18,6 +18,7 @@ export default function AdminDashboard(){
   const [startDate,setStartDate]=useState(weekAgo);
   const [endDate,setEndDate]=useState(today);
   const [data,setData]=useState<DashboardData|null>(null);
+  const [margin,setMargin]=useState<any>(null);
   const [busy,setBusy]=useState(true);
   const [error,setError]=useState('');
   const [tab,setTab]=useState('overview');
@@ -25,8 +26,12 @@ export default function AdminDashboard(){
     if(!supabase)return;
     if(startDate>endDate){setError('La date de début doit précéder la date de fin.');return;}
     setBusy(true);setError('');
-    const {data:result,error:err}=await supabase.rpc('winner_admin_dashboard_v2',{p_start_date:startDate,p_end_date:endDate});
+    const [{data:result,error:err},{data:marginResult,error:marginErr}]=await Promise.all([
+      supabase.rpc('winner_admin_dashboard_v2',{p_start_date:startDate,p_end_date:endDate}),
+      supabase.rpc('winner_admin_margin_v1',{p_start_date:startDate,p_end_date:endDate})
+    ]);
     if(err){setError(err.message);setData(null);}else setData(result as DashboardData);
+    if(marginErr){setMargin(null);if(!err)setError('Marge estimée indisponible : '+marginErr.message);}else setMargin(marginResult);
     setBusy(false);
   };
   useEffect(()=>{void load();},[startDate,endDate]);
@@ -35,11 +40,12 @@ export default function AdminDashboard(){
   const maxRevenue=Math.max(1,...daily.map(x=>Number(x.revenue_xof||0)));
   const tabs=[['overview','Vue générale'],['generations','Générations'],['payments','Paiements'],['providers','Fournisseurs IA'],['users','Utilisateurs']];
   return <section className="admin-dashboard admin-v2">
-    <div className="admin-heading"><div><span className="eyebrow">CENTRE DE CONTRÔLE</span><h2>Administration WINNER</h2><p>Suivi complet de l’activité, des revenus et des services IA.</p></div><div className="admin-tools admin-v2-tools"><div className="admin-date-filter"><label>Du <input type="date" value={startDate} max={endDate} onChange={e=>setStartDate(e.target.value)}/></label><label>Au <input type="date" value={endDate} min={startDate} max={today} onChange={e=>setEndDate(e.target.value)}/></label></div><button className="btn-outline" onClick={()=>void load()} disabled={busy}><RefreshCw size={15}/> Actualiser</button></div></div>
+    <div className="admin-heading"><div><span className="eyebrow">CENTRE DE CONTRÔLE</span><h2>Administration WINNER</h2><p>Suivi de l’activité, des revenus et des marges estimées de WINNER.</p></div><div className="admin-tools admin-v2-tools"><div className="admin-date-filter"><label>Du <input type="date" value={startDate} max={endDate} onChange={e=>setStartDate(e.target.value)}/></label><label>Au <input type="date" value={endDate} min={startDate} max={today} onChange={e=>setEndDate(e.target.value)}/></label></div><button className="btn-outline" onClick={()=>void load()} disabled={busy}><RefreshCw size={15}/> Actualiser</button></div></div>
     {error&&<div className="admin-error">Chargement impossible : {error}</div>}
     {busy&&!data?<div className="empty-state"><Activity/><p>Chargement des indicateurs…</p></div>:data&&<>
       <div className="admin-kpi-grid admin-v2-kpis">
         <article><span><CircleDollarSign/> Revenus confirmés</span><strong>{fmt(k.revenue_period_xof)} F</strong><small>Total général : {fmt(k.revenue_total_xof)} FCFA</small></article>
+        <article><span><CircleDollarSign/> Marge estimée générée</span><strong>{fmt(Number(margin?.margin_period_xof||0))} F</strong><small>Total général : {fmt(Number(margin?.margin_total_xof||0))} FCFA · {fmt(Number(margin?.priced_jobs_period||0))} créations réussies</small></article>
         <article><span><CheckCircle2/> Générations réussies</span><strong>{fmt(k.generations_succeeded)}</strong><small>{fmt(k.generations_period)} lancées sur la période</small></article>
         <article><span><ShieldAlert/> Échecs et rejets</span><strong>{fmt(Number(k.generations_failed||0)+Number(k.generations_rejected||0))}</strong><small>{fmt(k.generations_pending)} en attente ou en cours</small></article>
         <article><span><Users/> Utilisateurs</span><strong>{fmt(k.users_total)}</strong><small>+{fmt(k.users_period)} sur la période</small></article>
