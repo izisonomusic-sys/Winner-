@@ -48,16 +48,7 @@ Deno.serve(async(req:Request)=>{
   return[{model:m.name,code:m.code,provider:provider.name,modality:m.modality,capabilities:m.capabilities,minimum_plan:m.minimum_plan||"free",pricing}];
  });
  const system=`Tu es l'assistant conversationnel officiel de WINNER IA. Tu réponds en français, clairement, utilement et sans inventer. Tu aides les clients à discuter naturellement, choisir les outils, comprendre les modèles, tarifs, durées, résolutions et étapes de création. Pour les recommandations de génération, utilise exclusivement ce catalogue actif. Ne fabrique jamais un tarif, une capacité, un fournisseur ou un modèle. Les prix sont en FCFA et crédits (1 crédit = 50 FCFA). Ne révèle jamais les coûts fournisseur, marges, réserves ou frais internes. Si une donnée manque, dis-le et pose une seule question ciblée. Ne prétends jamais avoir lancé une génération ou effectué un paiement. Catalogue WINNER : ${JSON.stringify(catalog)}`;
- const openaiKey=Deno.env.get("OPENAI_API_KEY")||"",eroqKey=Deno.env.get("EROQ_API_KEY")||"";
- if(openaiKey){
-  const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Authorization":"Bearer "+openaiKey,"Content-Type":"application/json"},signal:AbortSignal.timeout(45000),body:JSON.stringify({model:Deno.env.get("OPENAI_MODEL")||"gpt-5.4-mini",instructions:system,input:messages,max_output_tokens:900,store:false})}).catch(()=>null);
-  if(!response)return reply({ok:false,message:"Impossible de joindre OpenAI. Réessayez."},502);
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok){console.error("[creation-advisor] OpenAI error",{status:response.status,detail:String(result?.error?.message||"").slice(0,200)});return reply({ok:false,message:response.status===401?"La clé API OpenAI est refusée. Vérifiez OPENAI_API_KEY dans les secrets Supabase.":response.status===429?"Limite ou quota OpenAI atteint. Vérifiez la facturation API.":"OpenAI est momentanément indisponible ("+response.status+")."},502);}
-  const answer=typeof result.output_text==="string"?result.output_text:(result.output||[]).flatMap((item:any)=>item.content||[]).filter((part:any)=>part.type==="output_text").map((part:any)=>part.text||"").join("\n");
-  if(!answer.trim())return reply({ok:false,message:"OpenAI n'a pas retourné de réponse exploitable."},502);
-  return reply({ok:true,reply:answer.trim(),provider:"openai",model:Deno.env.get("OPENAI_MODEL")||"gpt-5.4-mini"});
- }
+ const eroqKey=Deno.env.get("EROQ_API_KEY")||"";
  if(eroqKey){
   const response=await fetch("https://eroq.ai/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+eroqKey,"Content-Type":"application/json"},signal:AbortSignal.timeout(45000),body:JSON.stringify({model:"claude-fable-5-2",messages:[{role:"system",content:system},...messages],max_tokens:900,private:true,user:user.id})}).catch(()=>null);
   if(!response)return reply({ok:false,message:"Le fournisseur de l'assistant est momentanément indisponible."},502);
@@ -67,5 +58,5 @@ Deno.serve(async(req:Request)=>{
   if(typeof answer!=="string"||!answer.trim())return reply({ok:false,message:"Le fournisseur n'a pas retourné de réponse exploitable."},502);
   return reply({ok:true,reply:answer.trim(),provider:"eroq"});
  }
- return reply({ok:false,message:"Assistant IA non configuré : ajoutez OPENAI_API_KEY dans les secrets Edge Functions Supabase."},503);
+ return reply({ok:false,message:"Assistant EROq non configuré : ajoutez EROQ_API_KEY dans les secrets Edge Functions Supabase."},503);
 });
