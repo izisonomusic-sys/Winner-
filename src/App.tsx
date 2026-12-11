@@ -182,10 +182,10 @@ function App(){
       finally{setPaymentBusy(false);}
       return;
     }
-    const phone=paymentPhone.trim().replace(/[\\s().-]/g,'');
-    const digits=phone.replace(/\\D/g,'');
+    const phone=paymentPhone.trim().replace(/[\s().-]/g,'');
+    const digits=phone.replace(/\D/g,'');
     const local=digits.startsWith('228')?digits.slice(3):digits;
-    if(!/^\\d{8}$/.test(local)){setNotice('Entre un numéro togolais valide à 8 chiffres.');return;}
+    if(!/^\d{8}$/.test(local)){setNotice('Entre un numéro togolais valide à 8 chiffres.');return;}
     if(!['t_money_togo','moov_togo'].includes(paymentMethod)){setNotice('Choisis T-Money ou Moov Togo.');return;}
     setPaymentBusy(true);setNotice('Préparation du paiement PayDunya SoftPay…');
     try{
