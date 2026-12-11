@@ -172,22 +172,6 @@ function App(){
     const customerEmail=String(payload.customer_email||checkoutEmail||session.user.email||'').trim().toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)){setNotice('Entre une adresse email valide pour recevoir le reçu de paiement.');return;}
     const phone=paymentPhone.trim().replace(/[\s().-]/g,'');
-      const digits=phone.replace(/\D/g,'');
-      const local=digits.startsWith('228')?digits.slice(3):digits;
-      if(!/^\d{8}$/.test(local)){setNotice('Entre un numéro togolais valide à 8 chiffres.');return;}
-      if(!['t_money_togo','moov_togo'].includes(paymentMethod)){setNotice('Choisis T-Money ou Moov Togo pour le paiement de secours.');return;}
-      setPaymentBusy(true);setNotice('Connexion à PayDunya SoftPay (secours)…');
-      try{
-        const {data,error}=await supabase.functions.invoke('paydunya-softpay-create-payment',{body:{...payload,country:'TG',network_alias:paymentMethod,phone:local,customer_name:payload.customer_name||userName,customer_email:customerEmail,idempotency_key:crypto.randomUUID()}});
-        if(error){let message=error.message;try{const details=await (error as any).context?.json();message=details?.message||details?.error||message;}catch{}throw new Error(message);}
-        if(!data?.ok||!data?.payment_id)throw new Error(data?.message||'PayDunya SoftPay ne peut pas démarrer le paiement de secours.');
-        setPendingPaymentId(String(data.payment_id));
-        setNotice(data.message||'Demande PayDunya SoftPay envoyée. Valide la notification sur ton téléphone ; WINNER vérifiera le paiement avant tout crédit.');
-      }catch(err){setNotice(err instanceof Error?err.message:'Impossible de démarrer PayDunya SoftPay.');}
-      finally{setPaymentBusy(false);}
-      return;
-    }
-    const phone=paymentPhone.trim().replace(/[\s().-]/g,'');
     const callingCodes:Record<string,string>={TG:'228',BJ:'229',CI:'225',SN:'221',BF:'226',CM:'237'};
     const localLengths:Record<string,number>={TG:8,BJ:10,CI:10,SN:9,BF:8,CM:9};
     const selectedCountry=paymentCountries.find((c:any)=>c.code===paymentCountry);
