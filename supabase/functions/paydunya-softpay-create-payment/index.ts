@@ -21,9 +21,9 @@ Deno.serve(async(req:Request)=>{
  if(String(body.country||"TG").toUpperCase()!=="TG")return reply({error:"COUNTRY_NOT_SUPPORTED",message:"PayDunya SoftPay est activé ici pour le Togo."},422);
  const network=String(body.network_alias||"");
  if(!["t_money_togo","moov_togo"].includes(network))return reply({error:"PAYMENT_METHOD_NOT_SUPPORTED",message:"Choisissez T-Money ou Moov Money Togo."},422);
- const rawPhone=String(body.phone||"").replace(/[\\s().-]/g,""),digits=rawPhone.replace(/\\D/g,""),phone=digits.startsWith("228")?digits.slice(3):digits;
- if(!/^\\d{8}$/.test(phone))return reply({error:"INVALID_PHONE",message:"Le numéro togolais doit contenir 8 chiffres."},400);
- const email=String(body.customer_email||user.email||"").trim().toLowerCase();if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return reply({error:"CUSTOMER_EMAIL_REQUIRED"},400);
+ const rawPhone=String(body.phone||"").replace(/[\s().-]/g,""),digits=rawPhone.replace(/\D/g,""),phone=digits.startsWith("228")?digits.slice(3):digits;
+ if(!/^\d{8}$/.test(phone))return reply({error:"INVALID_PHONE",message:"Le numéro togolais doit contenir 8 chiffres."},400);
+ const email=String(body.customer_email||user.email||"").trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email))return reply({error:"CUSTOMER_EMAIL_REQUIRED"},400);
  const customerName=String(body.customer_name||user.user_metadata?.display_name||user.email?.split("@")[0]||"Client WINNER").trim();
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  let amountMinor=0,metadata:Record<string,unknown>={},description="";
