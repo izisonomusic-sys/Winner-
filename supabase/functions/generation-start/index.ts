@@ -279,7 +279,7 @@ Deno.serve(async(req:Request)=>{
  const providerData=await apiResponse.json().catch(()=>({}));
  if(!apiResponse.ok){
   const providerDetail=String(providerData?.message||providerData?.error||providerData?.detail||apiResponse.statusText);
-  const providerBalanceLow=/insufficient|not enough|low balance|balance too low|credits? exhausted|no credits|funds required|payment required/i.test(providerDetail);
+  const providerBalanceLow=/insufficient|not enough|low balance|balance too low|credits? exhausted|no credits|funds required|payment required|paid_plan_required|plan required|subscription required/i.test(providerDetail);
   const failureCode=providerBalanceLow?"PROVIDER_INSUFFICIENT_BALANCE":"PROVIDER_SUBMIT_FAILED";
   const userMessage=providerBalanceLow
    ?"Le solde API de ce fournisseur est insuffisant. Aucun crédit utilisateur ne sera consommé ; réessayez plus tard."
