@@ -577,9 +577,9 @@ function Studio({kind,title,credits,providers,models,planCode,planFeatures,setNo
   const eligible=useMemo(()=>models.filter(m=>m.status==='active'&&m.modality===modality&&providers.some(p=>p.id===m.provider_id&&p.status==='active')&&(kind!=='ad'||!!(m.capabilities?.supports_image_reference||m.capabilities?.supports_reference_media))),[models,providers,modality,kind]);
   const modelAllowed=(_model:Model)=>true; // Les crédits gratuits WINNER peuvent être utilisés sur tous les modèles actifs.
   const providerOptions=useMemo(()=>providers.filter(p=>eligible.some(m=>m.provider_id===p.id)||(p.code==='alexya'&&p.status==='active'&&models.some(m=>m.provider_id===p.id&&m.modality===modality))),[providers,eligible,models,modality]);
-  const inactiveProviderModels=models.filter(m=>m.provider_id===providerId&&m.modality===modality&&m.status!=='active');
   const [providerId,setProviderId]=useState('');
   const [modelId,setModelId]=useState('');
+  const inactiveProviderModels=models.filter(m=>m.provider_id===providerId&&m.modality===modality&&m.status!=='active');
   const [prompt,setPrompt]=useState('');
   const [duration,setDuration]=useState(kind==='music'?60:kind==='voice'?1:10);
   const [ratio,setRatio]=useState('9:16');
