@@ -166,6 +166,7 @@ Deno.serve(async(req:Request)=>{
  const alexyaRoute=path.startsWith("image/")?"image/generate":path==="video/generate"?"video/generate":path==="video/seedance"?"video/seedance":path==="video/seedance-2-5"?"video/seedance-2-5":path==="video/omni"?"video/omni":path==="video/nova"?"video/nova":path==="video/replace"?"video/replace":null;
  if(provider.code==="alexya"&&!alexyaRoute){await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"ALEXYA_ROUTE_UNSUPPORTED",p_error_message:"Route Alexya non prise en charge."});return reply({error:"ALEXYA_ROUTE_UNSUPPORTED",refunded:true},400);}
  const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:provider.code==="eroq"?"https://eroq.ai"+eroqEndpoint:provider.code==="alexya"?"https://alexya.ai/api/v1/"+alexyaRoute:"https://queue.fal.run/"+path;
+  const submittedProviderUrl=provider.code==="fal"?(()=>{const u=new URL(providerUrl);u.searchParams.set("fal_webhook","https://tppszuwflagnsnbrhbnn.supabase.co/functions/v1/fal-webhook");return u.toString();})():providerUrl;
  let providerBody:any;
  if(provider.code==="higgsfield"&&model.code==="higgsfield_ai_influencer"){
   const tier=String(parameters.tier||"normal");
@@ -275,7 +276,7 @@ Deno.serve(async(req:Request)=>{
    return reply({error:"ALEXYA_INPUT_PREPARATION_FAILED",message:detail,refunded:true},502);
   }
  }
- const apiResponse=await fetch(providerUrl,{
+ const apiResponse=await fetch(submittedProviderUrl,{
   method:"POST",headers:{"Authorization":(["eroq","alexya"].includes(provider.code)?"Bearer ":"Key ")+apiKey,"Content-Type":"application/json"},
   body:JSON.stringify(providerBody)
  });
