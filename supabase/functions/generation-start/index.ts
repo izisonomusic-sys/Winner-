@@ -163,7 +163,9 @@ Deno.serve(async(req:Request)=>{
    message:"Projet vidéo découpé en "+segmentsCount+" séquences. Le worker va les générer puis assembler le fichier final."});
  }
  const eroqEndpoint=model.modality==="image"?"/v1/images/generations":model.modality==="music"?"/v1/music/generations":"/v1/videos/generations";
- const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:provider.code==="eroq"?"https://eroq.ai"+eroqEndpoint:"https://queue.fal.run/"+path;
+ const alexyaRoute=path.startsWith("image/")?"image/generate":path==="video/generate"?"video/generate":path==="video/seedance"?"video/seedance":path==="video/seedance-2-5"?"video/seedance-2-5":path==="video/omni"?"video/omni":path==="video/nova"?"video/nova":path==="video/replace"?"video/replace":null;
+ if(provider.code==="alexya"&&!alexyaRoute){await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"ALEXYA_ROUTE_UNSUPPORTED",p_error_message:"Route Alexya non prise en charge."});return reply({error:"ALEXYA_ROUTE_UNSUPPORTED",refunded:true},400);}
+ const providerUrl=provider.code==="higgsfield"?"https://api.higgsfield.ai/"+path:provider.code==="eroq"?"https://eroq.ai"+eroqEndpoint:provider.code==="alexya"?"https://alexya.ai/api/v1/"+alexyaRoute:"https://queue.fal.run/"+path;
  let providerBody:any;
  if(provider.code==="higgsfield"&&model.code==="higgsfield_ai_influencer"){
   const tier=String(parameters.tier||"normal");
@@ -255,7 +257,8 @@ Deno.serve(async(req:Request)=>{
    }else if(path==="video/omni"){
     const images:string[]=[];for(const raw of imageInputs)images.push(await uploadInput(raw,"omni_image"));
     const videos:string[]=[];for(const raw of videoInputs)videos.push(await uploadInput(raw,"omni_video"));
-    providerBody={prompt,duration,...(resolution!=="any"?{resolution}:{}),aspect_ratio:String(body.aspect_ratio||"16:9"),...(images.length?{reference_image_urls:images}:{}),...(videos[0]?{reference_video_url:videos[0]}:{})};
+    if(videos.length)throw new Error("Alexya Omni nécessite un objet video_clip avec un intervalle de début et de fin. Cette option sera activée après adaptation du sélecteur de clip.");
+    providerBody={prompt,duration:[4,6,8,10].includes(duration)?duration:8,...(resolution!=="any"?{resolution}:{}),aspect_ratio:String(body.aspect_ratio||"16:9"),...(images.length?{reference_image_urls:images}:{})};
    }else if(path==="video/nova"){
     const images:string[]=[];for(const raw of imageInputs)images.push(await uploadInput(raw,"nova_image"));
     const videos:string[]=[];for(const raw of videoInputs)videos.push(await uploadInput(raw,"nova_video"));
