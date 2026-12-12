@@ -94,7 +94,7 @@ Deno.serve(async(req:Request)=>{
   }
   const musicResponse=await fetch("https://api.elevenlabs.io/v1/music?output_format=mp3_48000_192",{
    method:"POST",headers:{"xi-api-key":musicKey,"Content-Type":"application/json"},
-   body:JSON.stringify({prompt,music_length_ms:Math.min(300000,Math.max(30000,duration*1000)),model_id:"music_v2_5"})
+   body:JSON.stringify({prompt,music_length_ms:Math.min(300000,Math.max(30000,duration*1000)),model_id:String(model.api_provider_model||"music_v2_5")})
   });
   if(!musicResponse.ok){
    const detail=await musicResponse.text().catch(()=>"");
