@@ -25,7 +25,7 @@ Deno.serve(async(req:Request)=>{
  const body=await req.json().catch(()=>null),jobId=String(body?.job_id||"");
  if(!jobId)return reply({error:"JOB_ID_REQUIRED"},400);
  const admin=createClient(url,service);
- const {data:job}=await admin.from("generation_jobs").select("id,user_id,model_id,status,parameters,error_code,error_message").eq("id",jobId).eq("user_id",user.id).maybeSingle();
+ const {data:job}=await admin.from("generation_jobs").select("id,user_id,model_id,status,parameters,error_code,error_message,started_at,created_at,updated_at").eq("id",jobId).eq("user_id",user.id).maybeSingle();
  if(!job)return reply({error:"JOB_NOT_FOUND"},404);
  const {data:existingAssets}=await admin.from("generation_assets").select("id,asset_type,bucket_id,object_path,mime_type,created_at").eq("generation_job_id",jobId);
  if(existingAssets?.length){
@@ -49,6 +49,34 @@ Deno.serve(async(req:Request)=>{
   const completed=segments.filter((s:any)=>s.status==="succeeded").length;
   const failed=segments.filter((s:any)=>s.status==="failed").length;
   return reply({ok:true,status:job.status,error_code:job.error_code,error_message:job.error_message,segments_total:segments.length,segments_completed:completed,segments_failed:failed});
+ }
+ const {data:musicModel}=await admin.from("ai_models").select("provider_id").eq("id",job.model_id).maybeSingle();
+ if(musicModel?.provider_id){
+  const {data:musicProvider}=await admin.from("ai_providers").select("code").eq("id",musicModel.provider_id).maybeSingle();
+  if(musicProvider?.code==="elevenlabs"){
+   const started=Date.parse(job.started_at||job.created_at||job.updated_at||"");
+   if(["reserved","processing"].includes(job.status)&&Number.isFinite(started)&&Date.now()-started>10*60*1000){
+    const {data:settled,error:settleError}=await admin.rpc("settle_generation_credits",{
+     p_job_id:jobId,p_success:false,p_error_code:"ELEVENLABS_TIMEOUT",
+     p_error_message:"La génération musicale n’a pas abouti dans le délai prévu. Les crédits réservés ont été libérés."
+    });
+    if(settleError)return reply({error:"CREDIT_RELEASE_FAILED",message:settleError.message},500);
+    return reply({ok:true,status:"refunded",error_code:"ELEVENLABS_TIMEOUT",
+     message:"La génération a dépassé le délai prévu. Les crédits ont été libérés.",settlement:settled});
+   }
+   return reply({ok:true,status:job.status==="reserved"?"processing":job.status,
+    error_code:job.error_code,error_message:job.error_message,assets:[]},202);
+  }
+ }
+ const jobAgeMs=Date.now()-Date.parse(job.started_at||job.created_at||job.updated_at||"");
+ if(["reserved","processing"].includes(job.status)&&Number.isFinite(jobAgeMs)&&jobAgeMs>45*60*1000){
+  const {data:settled,error:settleError}=await admin.rpc("settle_generation_credits",{
+   p_job_id:jobId,p_success:false,p_error_code:"GENERATION_STALE_TIMEOUT",
+   p_error_message:"La génération n’a pas abouti dans le délai maximal. Les crédits réservés ont été libérés."
+  });
+  if(settleError)return reply({error:"CREDIT_RELEASE_FAILED",message:settleError.message},500);
+  return reply({ok:true,status:"refunded",error_code:"GENERATION_STALE_TIMEOUT",
+   message:"La génération a dépassé le délai maximal. Les crédits réservés ont été libérés.",settlement:settled});
  }
  const {data:pj}=await admin.from("provider_jobs").select("id,external_job_id,provider_id,status,request_metadata").eq("generation_job_id",jobId).maybeSingle();
  if(!pj?.external_job_id)return reply({error:"PROVIDER_JOB_NOT_FOUND"},404);
@@ -90,7 +118,7 @@ Deno.serve(async(req:Request)=>{
    if(!outputResponse.ok)return reply({error:"PROVIDER_RESULT_FAILED",provider_status:outputResponse.status},502);
   }
  }
- if(["failed","error","cancelled","canceled"].includes(state)){
+ if(["failed","error","cancelled","canceled","nsfw"].includes(state)){
   await admin.from("provider_jobs").update({status:"failed",response_metadata:result,last_polled_at:new Date().toISOString()}).eq("id",pj.id);
   const {data:settled}=await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:"PROVIDER_GENERATION_FAILED",p_error_message:String(result.error||result.message||"La génération a échoué.")});
   return reply({ok:true,status:"refunded",settlement:settled});
