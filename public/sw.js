@@ -1,4 +1,4 @@
-const CACHE_NAME = 'winner-shell-v29';
+const CACHE_NAME = 'winner-shell-v30';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/winner-pwa-icon.webp'];
 const API_PREFIXES = ['/auth/v1/', '/rest/v1/', '/functions/v1/', '/storage/v1/'];
 
