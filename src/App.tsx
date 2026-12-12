@@ -319,8 +319,7 @@ function InfluencerStudio({credits,providers,models,planCode,setNotice,onCredits
   const [assistantRequest,setAssistantRequest]=useState('');
   const [error,setError]=useState('');
   const [packProgress,setPackProgress]=useState('');
-  const planRank=(code:string)=>({free:0,creator:1,pro:2,studio:3}[code]??0);
-  const imageModels=useMemo(()=>models.filter(m=>m.modality==='image'&&m.status==='active'&&planRank(planCode)>=planRank(m.minimum_plan||String(m.capabilities?.minimum_plan||'free'))&&providers.some(p=>p.id===m.provider_id&&p.status==='active')),[models,providers,planCode]);
+  const imageModels=useMemo(()=>models.filter(m=>m.modality==='image'&&m.status==='active'&&providers.some(p=>p.id===m.provider_id&&p.status==='active')),[models,providers]);
   const providerOptions=useMemo(()=>providers.filter(p=>imageModels.some(m=>m.provider_id===p.id)),[providers,imageModels]);
   const selectedProvider=providerOptions.find(p=>p.id===providerId);
   const availableModels=imageModels.filter(m=>m.provider_id===providerId);
@@ -575,8 +574,7 @@ function MediaPicker({onSelect,onClose,mediaType='image'}:{onSelect:(url:string,
 function Studio({kind,title,credits,providers,models,planCode,planFeatures,setNotice,onRecharge}:{kind:Page;title:string;credits:number;providers:Provider[];models:Model[];planCode:string;planFeatures:Record<string,any>;setNotice:(s:string)=>void;onRecharge:()=>void}){
   const modality=kind==='music'?'music':kind==='image'?'image':kind==='voice'?'audio':'video';
   const eligible=useMemo(()=>models.filter(m=>m.modality===modality&&(kind!=='ad'||!!(m.capabilities?.supports_image_reference||m.capabilities?.supports_reference_media))),[models,modality,kind]);
-  const planRank=(code:string)=>({free:0,creator:1,pro:2,studio:3}[code]??0);
-  const modelAllowed=(model:Model)=>planRank(planCode)>=planRank(model.minimum_plan||'free');
+  const modelAllowed=(_model:Model)=>true; // Les crédits gratuits WINNER peuvent être utilisés sur tous les modèles actifs.
   const providerOptions=useMemo(()=>providers.filter(p=>eligible.some(m=>m.provider_id===p.id)),[providers,eligible]);
   const [providerId,setProviderId]=useState('');
   const [modelId,setModelId]=useState('');
