@@ -573,7 +573,7 @@ function MediaPicker({onSelect,onClose,mediaType='image'}:{onSelect:(url:string,
 }
 function Studio({kind,title,credits,providers,models,planCode,planFeatures,setNotice,onRecharge}:{kind:Page;title:string;credits:number;providers:Provider[];models:Model[];planCode:string;planFeatures:Record<string,any>;setNotice:(s:string)=>void;onRecharge:()=>void}){
   const modality=kind==='music'?'music':kind==='image'?'image':kind==='voice'?'audio':'video';
-  const eligible=useMemo(()=>models.filter(m=>m.modality===modality&&(kind!=='ad'||!!(m.capabilities?.supports_image_reference||m.capabilities?.supports_reference_media))),[models,modality,kind]);
+  const eligible=useMemo(()=>models.filter(m=>m.status==='active'&&m.modality===modality&&providers.some(p=>p.id===m.provider_id&&p.status==='active')&&(kind!=='ad'||!!(m.capabilities?.supports_image_reference||m.capabilities?.supports_reference_media))),[models,providers,modality,kind]);
   const modelAllowed=(_model:Model)=>true; // Les crédits gratuits WINNER peuvent être utilisés sur tous les modèles actifs.
   const providerOptions=useMemo(()=>providers.filter(p=>eligible.some(m=>m.provider_id===p.id)),[providers,eligible]);
   const [providerId,setProviderId]=useState('');
