@@ -281,15 +281,20 @@ Deno.serve(async(req:Request)=>{
  });
  const providerData=await apiResponse.json().catch(()=>({}));
  if(!apiResponse.ok){
-  const providerDetail=String(providerData?.message||providerData?.error||providerData?.detail||apiResponse.statusText);
-  const providerBalanceLow=/insufficient|not enough|low balance|balance too low|credits? exhausted|no credits|funds required|payment required|paid_plan_required|plan required|subscription required/i.test(providerDetail);
-  const failureCode=providerBalanceLow?"PROVIDER_INSUFFICIENT_BALANCE":"PROVIDER_SUBMIT_FAILED";
-  const userMessage=providerBalanceLow
-   ?"Le solde API de ce fournisseur est insuffisant. Aucun crédit utilisateur ne sera consommé ; réessayez plus tard."
-   :providerDetail.slice(0,250)||"Le fournisseur n’a pas accepté la demande.";
+  const providerErrorCode=String(providerData?.error?.code||providerData?.code||"").toLowerCase();
+  const providerDetail=String(providerData?.error?.message||providerData?.message||providerData?.detail||(typeof providerData?.error==="string"?providerData.error:"")||apiResponse.statusText);
+  const providerPaymentRequired=/paid_account_required|paid_plan_required|plan required|subscription required|account must have paid/i.test(providerErrorCode+" "+providerDetail);
+  const providerBalanceLow=/insufficient|not enough|low balance|balance too low|credits? exhausted|no credits|funds required|insufficient_credits/i.test(providerErrorCode+" "+providerDetail);
+  const providerAccessOrBalanceBlocked=providerPaymentRequired||providerBalanceLow;
+  const failureCode=providerPaymentRequired?"PROVIDER_ACCOUNT_PAYMENT_REQUIRED":providerBalanceLow?"PROVIDER_INSUFFICIENT_BALANCE":"PROVIDER_SUBMIT_FAILED";
+  const userMessage=providerPaymentRequired
+   ?"Le compte API de ce fournisseur doit être activé par un premier paiement ou un forfait. Aucun crédit WINNER n’a été consommé."
+   :providerBalanceLow
+    ?"Le solde API de ce fournisseur est insuffisant. Aucun crédit WINNER n’a été consommé ; rechargez le compte fournisseur puis réessayez."
+    :providerDetail.slice(0,250)||"Le fournisseur n’a pas accepté la demande.";
   await admin.rpc("settle_generation_credits",{p_job_id:jobId,p_success:false,p_error_code:failureCode,p_error_message:userMessage});
   await admin.from("generation_jobs").update({error_code:failureCode,error_message:userMessage}).eq("id",jobId);
-  return providerBalanceLow?reply({error:failureCode,message:userMessage,refunded:true,status:"refunded"},200):reply({error:failureCode,message:userMessage},502);
+  return providerAccessOrBalanceBlocked?reply({error:failureCode,message:userMessage,refunded:true,status:"refunded"},200):reply({error:failureCode,message:userMessage},502);
  }
  const requestId=String(providerData.request_id||providerData.id||providerData.job_id||providerData.request?.id||providerData.data?.id||providerData.jobs?.[0]?.id||"");
  if(!requestId){
