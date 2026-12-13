@@ -545,3 +545,8 @@ button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
 .profile-signout{margin-top:10px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 @media(max-width:720px){.sidebar-close{position:sticky;top:0;z-index:3;margin:0 0 10px auto;width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text);cursor:pointer}.sidebar-brand{margin-top:-42px}.dash-user-name{display:none}}
 @media(max-width:560px){.profile-name-fields{grid-template-columns:1fr}}
+
+
+/* Mobile drawer: keep scrolling inside the menu only */
+@media(max-width:720px){.sidebar{position:fixed;top:0;bottom:0;height:100dvh;max-height:100dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;}}
+.google-g{width:22px;height:22px;display:block;flex:0 0 22px;border-radius:0;font-size:initial;font-weight:normal;color:inherit;font-family:inherit}
