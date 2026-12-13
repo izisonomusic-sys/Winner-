@@ -116,7 +116,7 @@ function App(){
       ]);
       if(active){
         const name=profile?.display_name||session.user.user_metadata?.display_name||session.user.user_metadata?.full_name||session.user.user_metadata?.name||session.user.email?.split('@')[0]||'Créateur';
-        const nameParts=name.trim().split(/\\s+/);
+        const nameParts=name.trim().split(/\s+/);
         setUserName(name); setProfileName(name); setProfileFirstName(nameParts.shift()||''); setProfileLastName(nameParts.join(' ')); setCredits(Number(wallet?.balance||0));
       }
     };
